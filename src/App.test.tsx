@@ -61,6 +61,12 @@ describe('App Shell & 4-Tab Navigation (Phase 5 & 6)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Catalog' }));
     expect(forecastPanel).toHaveAttribute('aria-hidden', 'true');
     expect(catalogPanel).toHaveAttribute('aria-hidden', 'false');
+
+    // Modals opened from non-Forecast tabs must portal into document.body (outside the transformed carousel track)
+    fireEvent.click(screen.getByRole('button', { name: 'Add Manual Item' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.parentElement).toBe(document.body);
+    expect(track.contains(dialog)).toBe(false);
   });
 
   it('allows toggling Reduced Motion in Settings and persists it on the document', () => {

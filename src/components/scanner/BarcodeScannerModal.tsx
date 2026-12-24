@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { AlertCircle, Search, X } from 'lucide-react';
 import {
@@ -204,7 +205,7 @@ function BarcodeScannerDialog({
     triggerConfirmAndEmit(normalized);
   };
 
-  return (
+  const dialog = (
     <motion.div
       role="dialog"
       aria-modal="true"
@@ -380,4 +381,10 @@ function BarcodeScannerDialog({
       </motion.div>
     </motion.div>
   );
+
+  if (typeof document === 'undefined') {
+    return dialog;
+  }
+
+  return createPortal(dialog, document.body);
 }
