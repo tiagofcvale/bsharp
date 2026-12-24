@@ -23,8 +23,8 @@ export default defineConfig({
         short_name: 'B#',
         description:
           'Local-First personal financial forecasting & What-If shopping simulator',
-        theme_color: '#0F0F12',
-        background_color: '#0F0F12',
+        theme_color: '#FFFDF7',
+        background_color: '#FFFDF7',
         display: 'standalone',
         orientation: 'portrait',
         icons: [

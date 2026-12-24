@@ -22,12 +22,12 @@ This document defines the brand identity, metaphorical theme, color palette, typ
 
 ## 2. Color Palette
 
-The interface supports both **Dark Mode** (default, sleek low-glare planning) and **Light Mode** (maximum readability under bright fluorescent supermarket lighting during *Shop Mode*).
+The interface supports both **Light Mode** (default, maximum readability indoors and under bright fluorescent supermarket lighting during *Shop Mode*) and **Dark Mode** (sleek low-glare evening planning).
 
 > [!IMPORTANT]
 > **Contrast Rule:** Filled Honey Gold primary buttons (`#F59E0B` / `#FBBF24`) must always use **Deep Charcoal text (`#0F0F12`)** rather than white text, guaranteeing high-contrast WCAG AA/AAA legibility indoors and in brightly lit stores.
 
-### Dark Theme — *"Charcoal Hive"* (Default)
+### Dark Theme — *"Charcoal Hive"*
 
 | Token | Hex | Usage |
 | :--- | :--- | :--- |
@@ -40,7 +40,7 @@ The interface supports both **Dark Mode** (default, sleek low-glare planning) an
 | `--brand-honey` | `#F59E0B` | Primary CTAs, active toggles, forecast line (*Amber Honey*) |
 | `--brand-nectar` | `#FBBF24` | Hover/highlight accent (*Golden Nectar*) |
 
-### Light Theme — *"Beeswax Daylight"* (High-Glare Store Friendly)
+### Light Theme — *"Beeswax Daylight"* (Default — High-Glare Store Friendly)
 
 | Token | Hex | Usage |
 | :--- | :--- | :--- |

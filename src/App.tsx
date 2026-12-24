@@ -15,7 +15,7 @@ export function App() {
           <span className="text-xs uppercase tracking-wider text-[var(--text-muted)]">
             Projected Horizon Balance
           </span>
-          <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--brand-honey)]">
+          <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--brand-honey-text)]">
             €0.00
           </p>
         </div>
