@@ -1,26 +1,79 @@
+import { useState } from 'react';
+import { AppShell, OverduePlansBanner, type AppTabId } from '@/components/layout';
+import { HexStatusBadge, MoneyDisplay } from '@/components/ui';
+import { useBSharpData } from '@/hooks/useBSharpData';
+import { useTheme } from '@/hooks/useTheme';
+
 export function App() {
+  const [activeTab, setActiveTab] = useState<AppTabId>('forecast');
+  const { theme, toggleTheme } = useTheme();
+  const state = useBSharpData();
+
   return (
-    <main className="flex min-h-svh flex-col items-center justify-center px-6 py-12 text-center">
-      <div className="w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 shadow-xl">
-        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-[var(--brand-honey)] font-mono text-xl font-bold text-[#0F0F12]">
-          B#
-        </div>
-        <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-          B# (BSharp)
-        </h1>
-        <p className="mt-2 text-sm text-[var(--text-muted)]">
-          Be sharp with every cent. Foresight for your hive, not hindsight.
-        </p>
-        <div className="mt-6 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4">
-          <span className="text-xs uppercase tracking-wider text-[var(--text-muted)]">
-            Projected Horizon Balance
-          </span>
-          <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--brand-honey-text)]">
-            €0.00
+    <AppShell
+      activeTab={activeTab}
+      onSelectTab={setActiveTab}
+      theme={theme}
+      onToggleTheme={toggleTheme}
+      currentBalanceCents={state.wallet.currentBalanceCents}
+      horizonRiskLevel={state.forecast.riskLevel}
+      shopSession={state.shopSession}
+      hasOverduePlans={state.forecast.overdue.hasOverduePlans}
+    >
+      <OverduePlansBanner
+        today={state.today}
+        overdue={state.forecast.overdue}
+        allPlannedItems={state.plannedItems}
+      />
+
+      {activeTab === 'forecast' && (
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              Projected Ending Balance ({state.horizonPreset})
+            </span>
+            <HexStatusBadge level={state.forecast.riskLevel} />
+          </div>
+          <p className="mt-2 text-3xl font-bold">
+            <MoneyDisplay cents={state.forecast.endingBalanceCents} tone="honey" />
           </p>
-        </div>
-      </div>
-    </main>
+          <p className="mt-2 text-xs text-[var(--text-muted)]">
+            Be sharp with every cent. Foresight for your hive, not hindsight.
+          </p>
+        </section>
+      )}
+
+      {activeTab === 'simulator' && (
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xs">
+          <h2 className="text-base font-bold">What-If Shopping Simulator</h2>
+          <p className="mt-1 text-xs text-[var(--text-muted)]">
+            Active simulated total:{' '}
+            <MoneyDisplay
+              cents={state.forecast.activeSimulatedTotalCents}
+              className="font-semibold"
+            />
+          </p>
+        </section>
+      )}
+
+      {activeTab === 'catalog' && (
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xs">
+          <h2 className="text-base font-bold">Barcode Scanner & Price Catalog</h2>
+          <p className="mt-1 text-xs text-[var(--text-muted)]">
+            {state.catalogItems.length} saved items in your local catalog.
+          </p>
+        </section>
+      )}
+
+      {activeTab === 'settings' && (
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xs">
+          <h2 className="text-base font-bold">Recurring Commitments & Local Data</h2>
+          <p className="mt-1 text-xs text-[var(--text-muted)]">
+            {state.recurringRules.length} recurring rules configured.
+          </p>
+        </section>
+      )}
+    </AppShell>
   );
 }
 
