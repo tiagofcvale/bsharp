@@ -8,13 +8,12 @@ export interface BorderBeamProps {
 }
 
 /**
- * Subtle animated amber conic-gradient border beam (Magic UI style).
- * Masks strictly to the element's border and pauses under `prefers-reduced-motion`.
+ * Lightweight static amber border highlight.
+ * Avoids continuous 60fps CPU repaints from animated conic-gradients on mobile.
  */
 export function BorderBeam({
   className = '',
   borderWidth = 1.5,
-  duration = 4.5,
   active = true,
 }: BorderBeamProps) {
   if (!active) {
@@ -22,8 +21,7 @@ export function BorderBeam({
   }
 
   const style = {
-    padding: `${borderWidth}px`,
-    '--beam-duration': `${duration}s`,
+    '--beam-width': `${borderWidth}px`,
   } as CSSProperties;
 
   return (

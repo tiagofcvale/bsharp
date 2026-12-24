@@ -1,5 +1,4 @@
 import type { ComponentType } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
 import { Repeat, ScanBarcode, ShoppingBasket, TrendingUp } from 'lucide-react';
 
 export type AppTabId = 'forecast' | 'simulator' | 'catalog' | 'settings';
@@ -28,7 +27,6 @@ export function BottomNav({
   onSelectTab,
   hasSimulatorAttention = false,
 }: BottomNavProps) {
-  const prefersReducedMotion = useReducedMotion();
   const activeIndex = Math.max(
     0,
     NAV_TABS.findIndex((t) => t.id === activeTab),
@@ -37,25 +35,20 @@ export function BottomNav({
   return (
     <nav
       aria-label="Primary navigation"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-amber-200/50 bg-[#FFFDF2]/95 backdrop-blur-md dark:border-neutral-800/60 dark:bg-[#121212]/95"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-amber-200/50 bg-[#FFFDF2]/98 dark:border-neutral-800/60 dark:bg-[#121212]/98"
     >
       <div className="relative mx-auto max-w-2xl px-2">
-        {/* Scroll-proof sliding amber top indicator */}
+        {/* Lightweight GPU-composited sliding amber top indicator */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute top-0 right-2 left-2"
         >
-          <motion.div
-            animate={{ x: `${activeIndex * 100}%` }}
-            transition={
-              prefersReducedMotion
-                ? { duration: 0 }
-                : { type: 'spring', stiffness: 420, damping: 34 }
-            }
-            className="flex w-1/4 justify-center px-6"
+          <div
+            style={{ transform: `translate3d(${activeIndex * 100}%, 0, 0)` }}
+            className="flex w-1/4 justify-center px-6 transition-transform duration-150 ease-out"
           >
             <span className="h-0.5 w-full rounded-full bg-[var(--brand-honey)]" />
-          </motion.div>
+          </div>
         </div>
 
         <div className="grid grid-cols-4">
@@ -69,7 +62,7 @@ export function BottomNav({
                 type="button"
                 onClick={() => onSelectTab(id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative flex min-h-14 flex-col items-center justify-center gap-1 px-2 py-2 text-[11px] font-medium transition ${
+                className={`relative flex min-h-14 flex-col items-center justify-center gap-1 px-2 py-2 text-[11px] font-medium transition-colors ${
                   isActive
                     ? 'text-[var(--brand-honey-text)]'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'

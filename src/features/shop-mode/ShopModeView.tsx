@@ -200,7 +200,7 @@ export function ShopModeView({
     <div className="min-h-svh bg-[var(--bg-primary)] pb-28 text-[var(--text-primary)]">
       {/* Sticky In-Store Financial HUD (US-08 & DESIGN.md Section 5) */}
       <header
-        className={`sticky top-0 z-30 bg-[var(--bg-surface)]/95 shadow-sm backdrop-blur-md transition ${hudBorderClass}`}
+        className={`sticky top-0 z-30 bg-[var(--bg-surface)]/98 shadow-xs transition-colors ${hudBorderClass}`}
       >
         <div className="mx-auto max-w-2xl px-4 py-3">
           <div className="flex items-center justify-between gap-2">
@@ -466,7 +466,7 @@ export function ShopModeView({
       </main>
 
       {/* Thumb-Zone Bottom In-Aisle Action Bar (DESIGN.md Section 5) */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 p-3 backdrop-blur-md">
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/98 p-3">
         <div className="mx-auto flex max-w-2xl items-center gap-2">
           <button
             type="button"

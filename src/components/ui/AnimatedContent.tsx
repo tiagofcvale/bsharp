@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
 
 export interface AnimatedContentProps {
   children: ReactNode;
@@ -10,62 +9,23 @@ export interface AnimatedContentProps {
   as?: 'div' | 'li' | 'section';
 }
 
-const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
-
 /**
- * Subtle fade-in + vertical slide entrance (React Bits AnimatedContent style).
- * Automatically disables motion when `prefers-reduced-motion` is enabled.
+ * Lightweight structural wrapper for list items and sections.
+ * Kept animation-free at the per-item level so tab switches and mobile
+ * scrolling stay at 60fps without mounting dozens of JS animation instances.
  */
 export function AnimatedContent({
   children,
   className,
-  delay = 0,
-  y = 6,
-  duration = 0.22,
   as = 'div',
 }: AnimatedContentProps) {
-  const prefersReducedMotion = useReducedMotion();
-
-  const initial = prefersReducedMotion ? false : { opacity: 0, y };
-  const animateState = { opacity: 1, y: 0 };
-  const transition = prefersReducedMotion
-    ? { duration: 0 }
-    : { duration, delay, ease: EASE_OUT };
-
   if (as === 'li') {
-    return (
-      <motion.li
-        initial={initial}
-        animate={animateState}
-        transition={transition}
-        className={className}
-      >
-        {children}
-      </motion.li>
-    );
+    return <li className={className}>{children}</li>;
   }
 
   if (as === 'section') {
-    return (
-      <motion.section
-        initial={initial}
-        animate={animateState}
-        transition={transition}
-        className={className}
-      >
-        {children}
-      </motion.section>
-    );
+    return <section className={className}>{children}</section>;
   }
 
-  return (
-    <motion.div
-      initial={initial}
-      animate={animateState}
-      transition={transition}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  );
+  return <div className={className}>{children}</div>;
 }

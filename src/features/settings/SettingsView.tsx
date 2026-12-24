@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { motion } from 'framer-motion';
 import {
   CheckCircle2,
   Download,
@@ -46,6 +45,8 @@ export interface SettingsViewProps {
   recurringRules: readonly RecurringRule[];
   theme: AppTheme;
   onSetTheme: (theme: AppTheme) => void;
+  reducedMotion?: boolean;
+  onSetReducedMotion?: (enabled: boolean) => void;
   storageStatus: StoragePersistenceStatus;
   hasExistingData: boolean;
 }
@@ -56,6 +57,8 @@ export function SettingsView({
   recurringRules,
   theme,
   onSetTheme,
+  reducedMotion = false,
+  onSetReducedMotion,
   storageStatus,
   hasExistingData,
 }: SettingsViewProps) {
@@ -333,20 +336,12 @@ export function SettingsView({
                 onClick={() => onSetTheme('light')}
                 className={`relative inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors ${
                   theme === 'light'
-                    ? 'font-semibold text-[var(--text-primary)]'
+                    ? 'bg-white font-semibold text-[var(--text-primary)] shadow-2xs dark:bg-neutral-800'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {theme === 'light' && (
-                  <motion.span
-                    layoutId="theme-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                    aria-hidden="true"
-                    className="absolute inset-0 rounded-lg bg-white shadow-2xs dark:bg-neutral-800"
-                  />
-                )}
-                <Sun className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
-                <span className="relative z-10">Light</span>
+                <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Light</span>
               </button>
               <button
                 type="button"
@@ -354,23 +349,33 @@ export function SettingsView({
                 onClick={() => onSetTheme('dark')}
                 className={`relative inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors ${
                   theme === 'dark'
-                    ? 'font-semibold text-[var(--text-primary)]'
+                    ? 'bg-white font-semibold text-[var(--text-primary)] shadow-2xs dark:bg-neutral-800'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {theme === 'dark' && (
-                  <motion.span
-                    layoutId="theme-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                    aria-hidden="true"
-                    className="absolute inset-0 rounded-lg bg-white shadow-2xs dark:bg-neutral-800"
-                  />
-                )}
-                <Moon className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
-                <span className="relative z-10">Dark</span>
+                <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Dark</span>
               </button>
             </div>
           </div>
+
+          {onSetReducedMotion && (
+            <div className="flex items-center justify-between gap-3 py-3">
+              <div>
+                <p className="text-xs font-medium text-[var(--text-primary)]">
+                  Reduzir animações
+                </p>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Transições instantâneas para maior fluidez e acessibilidade
+                </p>
+              </div>
+              <HexSwitch
+                checked={reducedMotion}
+                onChange={onSetReducedMotion}
+                ariaLabel="Reduzir animações"
+              />
+            </div>
+          )}
 
           <div className="flex items-center justify-between gap-3 py-3 text-xs">
             <div className="flex items-center gap-2 text-[var(--text-muted)]">

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -107,7 +106,6 @@ export function ForecastView({
   onSelectHorizonPreset,
   onChangeCustomEndDate,
 }: ForecastViewProps) {
-  const prefersReducedMotion = useReducedMotion();
   const [isWalletModalOpen, setIsWalletModalOpen] = useState(false);
   const [isTxModalOpen, setIsTxModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
@@ -223,96 +221,74 @@ export function ForecastView({
                 className="relative mt-5"
               >
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-amber-950/[0.08] dark:bg-neutral-800">
-                  <motion.div
-                    initial={{
-                      width: prefersReducedMotion ? `${fillPercent}%` : '0%',
-                    }}
-                    animate={{ width: `${fillPercent}%` }}
-                    transition={{
-                      duration: prefersReducedMotion ? 0 : 0.95,
-                      ease: [0.22, 1, 0.36, 1],
-                    }}
-                    className={`h-full rounded-full ${statusTheme.barClass}`}
+                  <div
+                    style={{ transform: `scaleX(${fillPercent / 100})` }}
+                    className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-out ${statusTheme.barClass}`}
                   />
                 </div>
 
-                {/* Animated bee flying at the tip of the progress bar */}
-                <motion.div
+                {/* Bee indicator positioned at the tip of the progress bar */}
+                <div
                   aria-hidden="true"
-                  initial={{
-                    width: prefersReducedMotion ? `${fillPercent}%` : '0%',
-                  }}
-                  animate={{ width: `${fillPercent}%` }}
-                  transition={{
-                    duration: prefersReducedMotion ? 0 : 0.95,
-                    ease: [0.22, 1, 0.36, 1],
-                  }}
-                  className="pointer-events-none absolute inset-y-0 left-0"
+                  style={{ left: `${fillPercent}%` }}
+                  className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-[58%] transition-[left] duration-300 ease-out"
                 >
-                  <span className="absolute right-0 top-1/2 -translate-y-[58%] translate-x-1/3">
-                    <svg
-                      viewBox="0 0 48 42"
-                      fill="none"
-                      className="animate-bee-float h-8 w-8 drop-shadow-[0_1px_1px_rgba(0,0,0,0.18)]"
-                    >
-                      {/* Fluttering wings */}
-                      <ellipse
-                        cx="19"
-                        cy="13.5"
-                        rx="6.5"
-                        ry="4"
-                        transform="rotate(-20 19 13.5)"
-                        fill="#FFFFFF"
-                        fillOpacity="0.85"
-                        stroke="#111111"
-                        strokeWidth="1.8"
-                        className="animate-bee-wing-left"
-                      />
-                      <ellipse
-                        cx="28"
-                        cy="13.5"
-                        rx="6"
-                        ry="3.8"
-                        transform="rotate(20 28 13.5)"
-                        fill="#FFFFFF"
-                        fillOpacity="0.85"
-                        stroke="#111111"
-                        strokeWidth="1.8"
-                        className="animate-bee-wing-right"
-                      />
-                      {/* Honey body */}
-                      <rect
-                        x="13"
-                        y="18.5"
-                        width="22"
-                        height="13.5"
-                        rx="6.75"
-                        fill="#FFA500"
-                        stroke="#111111"
-                        strokeWidth="2"
-                      />
-                      {/* Dark stripes */}
-                      <line
-                        x1="20"
-                        y1="19"
-                        x2="20"
-                        y2="31.5"
-                        stroke="#111111"
-                        strokeWidth="2.2"
-                      />
-                      <line
-                        x1="25.5"
-                        y1="19"
-                        x2="25.5"
-                        y2="31.5"
-                        stroke="#111111"
-                        strokeWidth="2.2"
-                      />
-                      {/* Eye */}
-                      <circle cx="30.8" cy="24.5" r="1.4" fill="#111111" />
-                    </svg>
-                  </span>
-                </motion.div>
+                  <svg viewBox="0 0 48 42" fill="none" className="h-8 w-8">
+                    {/* Wings */}
+                    <ellipse
+                      cx="19"
+                      cy="13.5"
+                      rx="6.5"
+                      ry="4"
+                      transform="rotate(-20 19 13.5)"
+                      fill="#FFFFFF"
+                      fillOpacity="0.85"
+                      stroke="#111111"
+                      strokeWidth="1.8"
+                    />
+                    <ellipse
+                      cx="28"
+                      cy="13.5"
+                      rx="6"
+                      ry="3.8"
+                      transform="rotate(20 28 13.5)"
+                      fill="#FFFFFF"
+                      fillOpacity="0.85"
+                      stroke="#111111"
+                      strokeWidth="1.8"
+                    />
+                    {/* Honey body */}
+                    <rect
+                      x="13"
+                      y="18.5"
+                      width="22"
+                      height="13.5"
+                      rx="6.75"
+                      fill="#FFA500"
+                      stroke="#111111"
+                      strokeWidth="2"
+                    />
+                    {/* Dark stripes */}
+                    <line
+                      x1="20"
+                      y1="19"
+                      x2="20"
+                      y2="31.5"
+                      stroke="#111111"
+                      strokeWidth="2.2"
+                    />
+                    <line
+                      x1="25.5"
+                      y1="19"
+                      x2="25.5"
+                      y2="31.5"
+                      stroke="#111111"
+                      strokeWidth="2.2"
+                    />
+                    {/* Eye */}
+                    <circle cx="30.8" cy="24.5" r="1.4" fill="#111111" />
+                  </svg>
+                </div>
               </div>
             </div>
           );
@@ -337,19 +313,11 @@ export function ForecastView({
                   onClick={() => onSelectHorizonPreset(preset)}
                   className={`relative h-8 rounded-lg px-3 text-xs font-medium transition-colors ${
                     active
-                      ? 'font-semibold text-[var(--text-primary)]'
+                      ? 'bg-white font-semibold text-[var(--text-primary)] shadow-2xs dark:bg-neutral-800'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  {active && (
-                    <motion.span
-                      layoutId="horizon-pill"
-                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                      aria-hidden="true"
-                      className="absolute inset-0 rounded-lg bg-white shadow-2xs dark:bg-neutral-800"
-                    />
-                  )}
-                  <span className="relative z-10">{label}</span>
+                  <span>{label}</span>
                 </button>
               );
             })}

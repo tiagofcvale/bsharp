@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { animate, useReducedMotion } from 'framer-motion';
 import { formatCents, type Cents } from '@/domain/money';
 import type { MoneyTone } from './MoneyDisplay';
 
@@ -21,9 +20,19 @@ const TONE_CLASSES: Record<MoneyTone | 'none', string> = {
   none: '',
 };
 
+function isReducedMotionActive(): boolean {
+  if (typeof document !== 'undefined' && document.documentElement.dataset.reducedMotion === 'true') {
+    return true;
+  }
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+  return false;
+}
+
 /**
- * Smooth numeric CountUp money display (React Bits style) with EUR formatting
- * and mandatory `tabular-nums`. Respects `prefers-reduced-motion`.
+ * Lightweight numeric money display with optional short count-up transition,
+ * EUR formatting, and mandatory `tabular-nums`. Respects reduced motion.
  */
 export function CountUpMoney({
   cents,
@@ -31,9 +40,8 @@ export function CountUpMoney({
   tone = 'default',
   mono = true,
   className = '',
-  duration = 0.42,
+  duration = 0.22,
 }: CountUpMoneyProps) {
-  const prefersReducedMotion = useReducedMotion();
   const [displayCents, setDisplayCents] = useState<Cents>(cents);
   const currentRef = useRef<Cents>(cents);
 
@@ -43,28 +51,37 @@ export function CountUpMoney({
       return;
     }
 
-    if (prefersReducedMotion) {
+    if (isReducedMotionActive() || typeof requestAnimationFrame !== 'function') {
       currentRef.current = cents;
-      const frame = requestAnimationFrame(() => setDisplayCents(cents));
-      return () => cancelAnimationFrame(frame);
+      const timer = setTimeout(() => setDisplayCents(cents), 0);
+      return () => clearTimeout(timer);
     }
 
-    const controls = animate(from, cents, {
-      duration,
-      ease: [0.22, 1, 0.36, 1],
-      onUpdate: (latest) => {
-        const rounded = Math.round(latest);
-        currentRef.current = rounded;
-        setDisplayCents(rounded);
-      },
-      onComplete: () => {
+    const durationMs = Math.min(260, Math.max(80, duration * 1000));
+    const startTime = performance.now();
+    let frameId = 0;
+
+    const step = (now: number) => {
+      const progress = Math.min(1, (now - startTime) / durationMs);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const nextValue = Math.round(from + (cents - from) * eased);
+
+      if (nextValue !== currentRef.current) {
+        currentRef.current = nextValue;
+        setDisplayCents(nextValue);
+      }
+
+      if (progress < 1) {
+        frameId = requestAnimationFrame(step);
+      } else if (currentRef.current !== cents) {
         currentRef.current = cents;
         setDisplayCents(cents);
-      },
-    });
+      }
+    };
 
-    return () => controls.stop();
-  }, [cents, duration, prefersReducedMotion]);
+    frameId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frameId);
+  }, [cents, duration]);
 
   const effectiveTone =
     tone === 'default' && displayCents < 0

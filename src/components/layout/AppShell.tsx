@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Moon, ShoppingCart, Sun } from 'lucide-react';
 import type { ShopSession } from '@/domain/models';
 import { calculateShopCartTotalCents } from '@/engine/shopMode';
+import type { SwipeTouchHandlers } from '@/hooks/useSwipeNavigation';
 import type { AppTheme } from '@/hooks/useTheme';
 import { BSharpLogo, MoneyDisplay } from '@/components/ui';
 import { BottomNav, type AppTabId } from './BottomNav';
@@ -15,6 +16,7 @@ export interface AppShellProps {
   shopSession: ShopSession;
   onOpenShopMode?: () => void;
   hasOverduePlans?: boolean;
+  swipeHandlers?: SwipeTouchHandlers;
   children: ReactNode;
 }
 
@@ -89,6 +91,7 @@ export function AppShell({
   shopSession,
   onOpenShopMode,
   hasOverduePlans = false,
+  swipeHandlers,
   children,
 }: AppShellProps) {
   const prefersReducedMotion = useReducedMotion();
@@ -140,9 +143,9 @@ export function AppShell({
     : 0;
 
   return (
-    <div className="min-h-svh bg-[#FFFDF2] pb-24 text-[var(--text-primary)] dark:bg-[#121212]">
+    <div className="flex min-h-svh flex-col bg-[#FFFDF2] pb-24 text-[var(--text-primary)] dark:bg-[#121212]">
       {/* Clean Sticky Top Header */}
-      <header className="sticky top-0 z-30 border-b border-amber-200/50 bg-[#FFFDF2]/90 backdrop-blur-md dark:border-neutral-800/60 dark:bg-[#121212]/90">
+      <header className="sticky top-0 z-30 border-b border-amber-200/50 bg-[#FFFDF2]/98 dark:border-neutral-800/60 dark:bg-[#121212]/98">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-2.5">
           <div className="flex items-center gap-2.5">
             {/* Interactive B# Logo with 60° rotation + flying bees Easter egg */}
@@ -244,7 +247,10 @@ export function AppShell({
       </header>
 
       {/* Main Content Container */}
-      <main className="mx-auto max-w-2xl overflow-x-clip px-4 pt-5">
+      <main
+        className="mx-auto w-full max-w-2xl flex-1 overflow-x-clip px-4 pt-5"
+        {...swipeHandlers}
+      >
         {children}
       </main>
 
