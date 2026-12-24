@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -12,6 +12,7 @@ import { deleteTransaction } from '@/db';
 import type { ISODateString } from '@/domain/dates';
 import type {
   HorizonPreset,
+  RiskLevel,
   Transaction,
   WalletSettings,
 } from '@/domain/models';
@@ -22,7 +23,6 @@ import {
   BorderBeam,
   ConfirmDialog,
   CountUpMoney,
-  HexStatusBadge,
   HoneycombPattern,
   MoneyDisplay,
 } from '@/components/ui';
@@ -49,6 +49,54 @@ const HORIZON_OPTIONS: ReadonlyArray<{ preset: HorizonPreset; label: string }> =
   { preset: 'custom', label: 'Custom' },
 ];
 
+const SAFE_TO_SPEND_THEME: Record<
+  RiskLevel,
+  {
+    label: string;
+    valueClass: string;
+    dotClass: string;
+    barClass: string;
+  }
+> = {
+  safe: {
+    label: 'Healthy Hive',
+    valueClass: 'text-[var(--text-primary)]',
+    dotClass: 'bg-[var(--brand-honey)]',
+    barClass: 'bg-[var(--brand-honey)]',
+  },
+  warning: {
+    label: 'Buzz Zone',
+    valueClass: 'text-orange-600 dark:text-orange-400',
+    dotClass: 'bg-orange-500 dark:bg-orange-400',
+    barClass: 'bg-orange-500/85 dark:bg-orange-400/85',
+  },
+  critical: {
+    label: 'Sting Alert',
+    valueClass: 'text-red-600 dark:text-red-400',
+    dotClass: 'bg-red-500 dark:bg-red-400',
+    barClass: 'bg-red-500/85 dark:bg-red-400/85',
+  },
+};
+
+function computeBufferFillPercent(
+  forecast: ForecastResult,
+  wallet: WalletSettings,
+): number {
+  if (forecast.riskLevel === 'critical') {
+    return 12;
+  }
+
+  const buffer = wallet.safetyBufferCents;
+  if (forecast.riskLevel === 'warning') {
+    const ratio = buffer > 0 ? Math.max(0, forecast.lowestBalanceCents) / buffer : 0;
+    return Math.round(18 + Math.min(1, ratio) * 32);
+  }
+
+  const reference = Math.max(wallet.currentBalanceCents, buffer, 1);
+  const headroomRatio = Math.max(0, forecast.safeToSpendCents) / reference;
+  return Math.round(Math.min(100, 55 + Math.min(1, headroomRatio) * 45));
+}
+
 export function ForecastView({
   today,
   wallet,
@@ -59,6 +107,7 @@ export function ForecastView({
   onSelectHorizonPreset,
   onChangeCustomEndDate,
 }: ForecastViewProps) {
+  const prefersReducedMotion = useReducedMotion();
   const [isWalletModalOpen, setIsWalletModalOpen] = useState(false);
   const [isTxModalOpen, setIsTxModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
@@ -125,41 +174,149 @@ export function ForecastView({
         </div>
 
         {/* Safe-to-Spend highlight integrated inside the focal block */}
-        <div className="relative mt-5 flex flex-wrap items-end justify-between gap-3 border-t border-neutral-200/70 pt-4 dark:border-neutral-800/70">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <span className="text-xs font-medium text-[var(--text-muted)]">
-                Safe-to-Spend
-              </span>
-              <HexStatusBadge level={forecast.riskLevel} dotOnly />
-            </div>
-            <div className="mt-1 flex items-baseline gap-2.5">
-              <CountUpMoney
-                cents={forecast.safeToSpendCents}
-                tone={
-                  forecast.riskLevel === 'critical'
-                    ? 'negative'
-                    : forecast.riskLevel === 'warning'
-                      ? 'honey'
-                      : 'positive'
-                }
-                className="text-2xl font-bold tracking-tight"
-              />
-              <span className="text-xs text-[var(--text-muted)]">
-                <CountUpMoney
-                  cents={forecast.dailySafeToSpendCents}
-                  tone="muted"
-                  className="font-medium"
-                />{' '}
-                / dia
-              </span>
-            </div>
-          </div>
+        {(() => {
+          const statusTheme = SAFE_TO_SPEND_THEME[forecast.riskLevel];
+          const fillPercent = computeBufferFillPercent(forecast, wallet);
+          const horizonText =
+            forecast.dayCount === 1 ? '1 dia' : `${forecast.dayCount} dias`;
 
-          <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
-            {forecast.dayCount} dias
-          </span>
-        </div>
+          return (
+            <div className="relative mt-5 border-t border-neutral-200/70 pt-4 dark:border-neutral-800/70">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[var(--text-muted)]">
+                  Safe-to-Spend
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1.5 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 rounded-full ${statusTheme.dotClass}`}
+                  />
+                  <span>
+                    {statusTheme.label} · {horizonText}
+                  </span>
+                </span>
+              </div>
+
+              <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <CountUpMoney
+                  cents={forecast.safeToSpendCents}
+                  tone="none"
+                  className={`text-2xl font-bold tracking-tight ${statusTheme.valueClass}`}
+                />
+                <span className="text-xs font-normal tabular-nums text-[var(--text-muted)]">
+                  <CountUpMoney
+                    cents={forecast.dailySafeToSpendCents}
+                    tone="muted"
+                    mono={false}
+                    className="font-medium"
+                  />
+                  /dia
+                </span>
+              </div>
+
+              <div
+                role="progressbar"
+                aria-label="Folga face à reserva"
+                aria-valuenow={fillPercent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                className="relative mt-5"
+              >
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-amber-950/[0.08] dark:bg-neutral-800">
+                  <motion.div
+                    initial={{
+                      width: prefersReducedMotion ? `${fillPercent}%` : '0%',
+                    }}
+                    animate={{ width: `${fillPercent}%` }}
+                    transition={{
+                      duration: prefersReducedMotion ? 0 : 0.95,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                    className={`h-full rounded-full ${statusTheme.barClass}`}
+                  />
+                </div>
+
+                {/* Animated bee flying at the tip of the progress bar */}
+                <motion.div
+                  aria-hidden="true"
+                  initial={{
+                    width: prefersReducedMotion ? `${fillPercent}%` : '0%',
+                  }}
+                  animate={{ width: `${fillPercent}%` }}
+                  transition={{
+                    duration: prefersReducedMotion ? 0 : 0.95,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  className="pointer-events-none absolute inset-y-0 left-0"
+                >
+                  <span className="absolute right-0 top-1/2 -translate-y-[58%] translate-x-1/3">
+                    <svg
+                      viewBox="0 0 48 42"
+                      fill="none"
+                      className="animate-bee-float h-8 w-8 drop-shadow-[0_1px_1px_rgba(0,0,0,0.18)]"
+                    >
+                      {/* Fluttering wings */}
+                      <ellipse
+                        cx="19"
+                        cy="13.5"
+                        rx="6.5"
+                        ry="4"
+                        transform="rotate(-20 19 13.5)"
+                        fill="#FFFFFF"
+                        fillOpacity="0.85"
+                        stroke="#111111"
+                        strokeWidth="1.8"
+                        className="animate-bee-wing-left"
+                      />
+                      <ellipse
+                        cx="28"
+                        cy="13.5"
+                        rx="6"
+                        ry="3.8"
+                        transform="rotate(20 28 13.5)"
+                        fill="#FFFFFF"
+                        fillOpacity="0.85"
+                        stroke="#111111"
+                        strokeWidth="1.8"
+                        className="animate-bee-wing-right"
+                      />
+                      {/* Honey body */}
+                      <rect
+                        x="13"
+                        y="18.5"
+                        width="22"
+                        height="13.5"
+                        rx="6.75"
+                        fill="#FFA500"
+                        stroke="#111111"
+                        strokeWidth="2"
+                      />
+                      {/* Dark stripes */}
+                      <line
+                        x1="20"
+                        y1="19"
+                        x2="20"
+                        y2="31.5"
+                        stroke="#111111"
+                        strokeWidth="2.2"
+                      />
+                      <line
+                        x1="25.5"
+                        y1="19"
+                        x2="25.5"
+                        y2="31.5"
+                        stroke="#111111"
+                        strokeWidth="2.2"
+                      />
+                      {/* Eye */}
+                      <circle cx="30.8" cy="24.5" r="1.4" fill="#111111" />
+                    </svg>
+                  </span>
+                </motion.div>
+              </div>
+            </div>
+          );
+        })()}
       </section>
 
       {/* Open Borderless Forecast Chart Section */}

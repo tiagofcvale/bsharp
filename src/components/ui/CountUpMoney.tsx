@@ -6,17 +6,19 @@ import type { MoneyTone } from './MoneyDisplay';
 export interface CountUpMoneyProps {
   cents: Cents;
   showPlusSign?: boolean;
-  tone?: MoneyTone;
+  tone?: MoneyTone | 'none';
+  mono?: boolean;
   className?: string;
   duration?: number;
 }
 
-const TONE_CLASSES: Record<MoneyTone, string> = {
+const TONE_CLASSES: Record<MoneyTone | 'none', string> = {
   default: 'text-[var(--text-primary)]',
   honey: 'text-[var(--brand-honey-text)]',
   positive: 'text-[var(--status-safe)]',
   negative: 'text-[var(--status-critical)]',
   muted: 'text-[var(--text-muted)]',
+  none: '',
 };
 
 /**
@@ -27,6 +29,7 @@ export function CountUpMoney({
   cents,
   showPlusSign = false,
   tone = 'default',
+  mono = true,
   className = '',
   duration = 0.42,
 }: CountUpMoneyProps) {
@@ -69,7 +72,9 @@ export function CountUpMoney({
       : TONE_CLASSES[tone];
 
   return (
-    <span className={`font-mono tabular-nums ${effectiveTone} ${className}`.trim()}>
+    <span
+      className={`${mono ? 'font-mono ' : ''}tabular-nums ${effectiveTone} ${className}`.trim()}
+    >
       {formatCents(displayCents, { showPlusSign })}
     </span>
   );

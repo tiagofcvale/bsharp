@@ -26,7 +26,6 @@ import {
   ConfirmDialog,
   CountUpMoney,
   HexCheckbox,
-  HexStatusBadge,
   HoneycombPattern,
   MoneyDisplay,
 } from '@/components/ui';
@@ -92,51 +91,54 @@ export function SimulatorView({
       {/* Single Focal Block: Compact Live What-If Impact Bar */}
       <section className="relative overflow-hidden rounded-2xl border border-amber-200/70 bg-[#FEF8E2]/80 px-4 py-4 dark:border-neutral-800 dark:bg-neutral-900/60">
         <HoneycombPattern />
-        <div className="relative flex items-center justify-between gap-2 border-b border-neutral-200/70 pb-3 dark:border-neutral-800/70">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-[var(--text-muted)]">
-              Impacto ({forecast.dayCount} dias)
-            </span>
-            <HexStatusBadge level={forecast.riskLevel} dotOnly compact />
-          </div>
-          <div className="flex items-center gap-1.5">
+        <div
+          className={`relative grid gap-2 border-b border-neutral-200/70 pb-3.5 dark:border-neutral-800/70 ${
+            onStartShopMode ? 'grid-cols-3' : 'grid-cols-2'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setEditingItem(null);
+              setDefaultBasketId(undefined);
+              setIsItemModalOpen(true);
+            }}
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[var(--brand-honey)] px-2.5 text-xs font-semibold whitespace-nowrap text-[#111111] transition hover:bg-[var(--brand-nectar)]"
+          >
+            <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">Planned Item</span>
+            <span className="sm:hidden">Item</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsBasketModalOpen(true)}
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 text-xs font-medium whitespace-nowrap text-[var(--text-primary)] transition hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+          >
+            <FolderPlus
+              className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]"
+              aria-hidden="true"
+            />
+            <span className="hidden sm:inline">New Basket</span>
+            <span className="sm:hidden">Basket</span>
+          </button>
+          {onStartShopMode && (
             <button
               type="button"
-              onClick={() => {
-                setEditingItem(null);
-                setDefaultBasketId(undefined);
-                setIsItemModalOpen(true);
-              }}
-              className="inline-flex h-8 items-center gap-1 rounded-lg bg-[var(--brand-honey)] px-2.5 text-xs font-semibold text-[#111111] transition hover:bg-[var(--brand-nectar)]"
+              onClick={() => onStartShopMode()}
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 text-xs font-medium whitespace-nowrap text-[var(--text-primary)] transition hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
             >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              Planned Item
+              <ShoppingCart
+                className="h-3.5 w-3.5 shrink-0 text-[var(--brand-honey-text)]"
+                aria-hidden="true"
+              />
+              <span className="hidden sm:inline">Shop Mode</span>
+              <span className="sm:hidden">Shop</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setIsBasketModalOpen(true)}
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 text-xs font-medium text-[var(--text-primary)] transition hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
-            >
-              <FolderPlus className="h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" />
-              <span className="hidden sm:inline">New Basket</span>
-              <span className="sm:hidden">Basket</span>
-            </button>
-            {onStartShopMode && (
-              <button
-                type="button"
-                onClick={() => onStartShopMode()}
-                className="inline-flex h-8 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 text-xs font-medium text-[var(--text-primary)] transition hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
-              >
-                <ShoppingCart className="h-3.5 w-3.5 text-[var(--brand-honey-text)]" aria-hidden="true" />
-                <span className="hidden sm:inline">Shop Mode</span>
-                <span className="sm:hidden">Shop</span>
-              </button>
-            )}
-          </div>
+          )}
         </div>
 
         {/* 3 Essential Numbers in a clean horizontal bar */}
-        <div className="relative mt-3 grid grid-cols-3 divide-x divide-neutral-200/70 dark:divide-neutral-800/70">
+        <div className="relative mt-3.5 grid grid-cols-3 divide-x divide-neutral-200/70 dark:divide-neutral-800/70">
           <div className="pr-3">
             <span className="block text-[11px] font-medium text-[var(--text-muted)]">
               Simulado
@@ -166,12 +168,28 @@ export function SimulatorView({
           </div>
 
           <div className="pl-3">
-            <span className="block text-[11px] font-medium text-[var(--text-muted)]">
+            <span className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-muted)]">
               Safe-to-Spend
+              <span
+                aria-hidden="true"
+                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                  forecast.riskLevel === 'critical'
+                    ? 'bg-red-500 dark:bg-red-400'
+                    : forecast.riskLevel === 'warning'
+                      ? 'bg-orange-500 dark:bg-orange-400'
+                      : 'bg-[var(--brand-honey)]'
+                }`}
+              />
             </span>
             <CountUpMoney
               cents={forecast.safeToSpendCents}
-              tone="positive"
+              tone={
+                forecast.riskLevel === 'critical'
+                  ? 'negative'
+                  : forecast.riskLevel === 'warning'
+                    ? 'honey'
+                    : 'default'
+              }
               className="mt-0.5 block text-sm font-bold sm:text-base"
             />
           </div>
