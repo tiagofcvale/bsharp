@@ -15,11 +15,22 @@ export interface PlannedItemModalProps {
   editingItem?: PlannedItem | null;
 }
 
+const INPUT_CLASS =
+  'h-11 w-full rounded-xl border border-neutral-200 bg-white px-3.5 text-sm text-[var(--text-primary)] transition placeholder:text-[var(--text-muted)]/60 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/30 focus:outline-none dark:border-neutral-800 dark:bg-neutral-900';
+
 export function PlannedItemModal(props: PlannedItemModalProps) {
-  if (!props.isOpen) {
-    return null;
-  }
-  return <PlannedItemForm {...props} />;
+  const isEditing = Boolean(props.editingItem);
+
+  return (
+    <BottomSheet
+      isOpen={props.isOpen}
+      onClose={props.onClose}
+      title={isEditing ? 'Edit Planned Item' : 'Add Planned Item'}
+      subtitle="Ativa ou desativa a qualquer momento para simular o impacto."
+    >
+      {props.isOpen && <PlannedItemForm {...props} />}
+    </BottomSheet>
+  );
 }
 
 function PlannedItemForm({
@@ -123,154 +134,147 @@ function PlannedItemForm({
   };
 
   return (
-    <BottomSheet
-      isOpen={true}
-      onClose={onClose}
-      title={isEditing ? 'Edit Planned Item' : 'Add Planned Item / Expense'}
-      subtitle="Toggle on or off anytime to simulate cash-flow impact (US-07)."
-    >
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        {!isEditing && catalogItems.length > 0 && (
-          <div>
-            <label
-              htmlFor="sim-catalog-pick"
-              className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
-            >
-              Quick Fill from Local Catalog (optional)
-            </label>
-            <select
-              id="sim-catalog-pick"
-              value={selectedCatalogId}
-              onChange={(e) => handleCatalogPick(e.target.value)}
-              className="h-11 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs text-[var(--text-primary)]"
-            >
-              <option value="">— Custom / Ad-hoc Entry —</option>
-              {catalogItems.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} (€{centsToInputString(c.currentPriceCents)})
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
+    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      {!isEditing && catalogItems.length > 0 && (
         <div>
           <label
-            htmlFor="sim-item-name"
-            className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
+            htmlFor="sim-catalog-pick"
+            className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
           >
-            Item or Expense Name
-          </label>
-          <input
-            id="sim-item-name"
-            type="text"
-            autoFocus={true}
-            placeholder="e.g. Olive Oil / New Headphones / Dinner Out"
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              if (error) setError(null);
-            }}
-            className="h-12 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 text-sm text-[var(--text-primary)] focus:border-[var(--brand-honey)] focus:outline-none"
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label
-              htmlFor="sim-item-qty"
-              className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
-            >
-              Quantity
-            </label>
-            <input
-              id="sim-item-qty"
-              type="number"
-              step="any"
-              min="0.01"
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-              className="h-12 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 font-mono text-base tabular-nums text-[var(--text-primary)]"
-            />
-          </div>
-
-          <CurrencyInput
-            label="Unit Price"
-            value={priceRaw}
-            allowNegative={false}
-            allowZero={true}
-            onValueChange={(raw, parsed) => {
-              setPriceRaw(raw);
-              setPriceCents(parsed);
-              if (error) setError(null);
-            }}
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor="sim-item-dest"
-            className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
-          >
-            Grouping
+            Preencher do catálogo (opcional)
           </label>
           <select
-            id="sim-item-dest"
-            value={destination}
-            onChange={(e) => setDestination(e.target.value)}
-            className="h-12 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 text-sm text-[var(--text-primary)]"
+            id="sim-catalog-pick"
+            value={selectedCatalogId}
+            onChange={(e) => handleCatalogPick(e.target.value)}
+            className={INPUT_CLASS}
           >
-            <option value="standalone">Standalone Planned Purchase</option>
-            {plannedBaskets.map((b) => (
-              <option key={b.id} value={b.id}>
-                Basket: {b.name} ({b.targetDate})
+            <option value="">— Entrada manual —</option>
+            {catalogItems.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} (€{centsToInputString(c.currentPriceCents)})
               </option>
             ))}
           </select>
         </div>
+      )}
 
-        {destination === 'standalone' && (
-          <div>
-            <label
-              htmlFor="sim-item-date"
-              className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
-            >
-              Scheduled Date
-            </label>
-            <input
-              id="sim-item-date"
-              type="date"
-              min={today}
-              value={scheduledDate}
-              onChange={(e) => setScheduledDate(e.target.value)}
-              className="h-12 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 font-mono text-sm tabular-nums text-[var(--text-primary)]"
-            />
-          </div>
-        )}
+      <div>
+        <label
+          htmlFor="sim-item-name"
+          className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
+        >
+          Item or Expense Name
+        </label>
+        <input
+          id="sim-item-name"
+          type="text"
+          autoFocus={true}
+          placeholder="e.g. Olive Oil / New Headphones"
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            if (error) setError(null);
+          }}
+          className={INPUT_CLASS}
+        />
+      </div>
 
-        {error && (
-          <p role="alert" className="text-xs font-medium text-[var(--status-critical)]">
-            {error}
-          </p>
-        )}
-
-        <div className="flex gap-2.5 pt-1">
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-12 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-sm font-semibold text-[var(--text-primary)]"
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label
+            htmlFor="sim-item-qty"
+            className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
           >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={isSaving}
-            className="h-12 flex-1 rounded-xl bg-[var(--brand-honey)] px-4 text-sm font-bold text-[#0F0F12] transition hover:bg-[var(--brand-nectar)] disabled:opacity-50"
-          >
-            {isEditing ? 'Update' : 'Add to Plan'}
-          </button>
+            Quantity
+          </label>
+          <input
+            id="sim-item-qty"
+            type="number"
+            step="any"
+            min="0.01"
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.value)}
+            className={`${INPUT_CLASS} font-mono text-base tabular-nums`}
+          />
         </div>
-      </form>
-    </BottomSheet>
+
+        <CurrencyInput
+          label="Unit Price"
+          value={priceRaw}
+          allowNegative={false}
+          allowZero={true}
+          onValueChange={(raw, parsed) => {
+            setPriceRaw(raw);
+            setPriceCents(parsed);
+            if (error) setError(null);
+          }}
+        />
+      </div>
+
+      <div>
+        <label
+          htmlFor="sim-item-dest"
+          className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
+        >
+          Grouping
+        </label>
+        <select
+          id="sim-item-dest"
+          value={destination}
+          onChange={(e) => setDestination(e.target.value)}
+          className={INPUT_CLASS}
+        >
+          <option value="standalone">Standalone Planned Purchase</option>
+          {plannedBaskets.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name} ({b.targetDate})
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {destination === 'standalone' && (
+        <div>
+          <label
+            htmlFor="sim-item-date"
+            className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
+          >
+            Scheduled Date
+          </label>
+          <input
+            id="sim-item-date"
+            type="date"
+            min={today}
+            value={scheduledDate}
+            onChange={(e) => setScheduledDate(e.target.value)}
+            className={`${INPUT_CLASS} font-mono tabular-nums`}
+          />
+        </div>
+      )}
+
+      {error && (
+        <p role="alert" className="text-xs font-medium text-[var(--status-critical)]">
+          {error}
+        </p>
+      )}
+
+      <div className="flex items-center justify-end gap-2 pt-2">
+        <button
+          type="button"
+          onClick={onClose}
+          className="h-10 rounded-xl px-4 text-sm font-medium text-[var(--text-muted)] transition hover:bg-neutral-100 hover:text-[var(--text-primary)] dark:hover:bg-neutral-800"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={isSaving}
+          className="h-10 rounded-xl bg-[var(--brand-honey)] px-5 text-sm font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)] disabled:opacity-50"
+        >
+          {isEditing ? 'Update' : 'Add to Plan'}
+        </button>
+      </div>
+    </form>
   );
 }

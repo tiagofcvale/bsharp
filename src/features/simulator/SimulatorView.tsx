@@ -25,6 +25,7 @@ import {
   BeeEmptyState,
   ConfirmDialog,
   CountUpMoney,
+  HexCheckbox,
   HexStatusBadge,
   HoneycombPattern,
   MoneyDisplay,
@@ -263,14 +264,12 @@ export function SimulatorView({
                       }`}
                     >
                       <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
-                        <input
-                          type="checkbox"
+                        <HexCheckbox
                           checked={item.active}
-                          aria-label={`Toggle ${item.name}`}
-                          onChange={(e) =>
-                            void togglePlannedItemActive(item.id, e.target.checked)
+                          ariaLabel={`Toggle ${item.name}`}
+                          onChange={(checked) =>
+                            void togglePlannedItemActive(item.id, checked)
                           }
-                          className="h-4 w-4 shrink-0 rounded accent-[var(--brand-honey)]"
                         />
                         <span className="min-w-0">
                           <span
@@ -408,15 +407,13 @@ export function SimulatorView({
                   }`}
                 >
                   <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
-                    <input
-                      type="checkbox"
+                    <HexCheckbox
                       checked={item.active && !isPurchased}
                       disabled={isPurchased}
-                      aria-label={`Toggle ${item.name}`}
-                      onChange={(e) =>
-                        void togglePlannedItemActive(item.id, e.target.checked)
+                      ariaLabel={`Toggle ${item.name}`}
+                      onChange={(checked) =>
+                        void togglePlannedItemActive(item.id, checked)
                       }
-                      className="h-4 w-4 shrink-0 rounded accent-[var(--brand-honey)]"
                     />
                     <span className="min-w-0">
                       <span

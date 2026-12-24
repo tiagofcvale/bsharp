@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { startShopSession } from '@/db';
-import type { Basket } from '@/domain/models';
+import type { Basket, PlannedItem } from '@/domain/models';
 import { parseCurrencyToCents, type Cents } from '@/domain/money';
 import { calculateBasketSubtotalCents } from '@/engine/forecast';
-import type { PlannedItem } from '@/domain/models';
 import { BottomSheet, CurrencyInput, MoneyDisplay } from '@/components/ui';
 
 export interface ShopModeStartModalProps {
@@ -15,11 +14,20 @@ export interface ShopModeStartModalProps {
   initialLinkedBasketId?: string;
 }
 
+const INPUT_CLASS =
+  'h-11 w-full rounded-xl border border-neutral-200 bg-white px-3.5 text-sm text-[var(--text-primary)] transition placeholder:text-[var(--text-muted)]/60 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/30 focus:outline-none dark:border-neutral-800 dark:bg-neutral-900';
+
 export function ShopModeStartModal(props: ShopModeStartModalProps) {
-  if (!props.isOpen) {
-    return null;
-  }
-  return <ShopModeStartForm {...props} />;
+  return (
+    <BottomSheet
+      isOpen={props.isOpen}
+      onClose={props.onClose}
+      title="Start Live Shop Mode"
+      subtitle="Acompanha o carrinho em loja com impacto em tempo real."
+    >
+      {props.isOpen && <ShopModeStartForm {...props} />}
+    </BottomSheet>
+  );
 }
 
 function ShopModeStartForm({
@@ -74,80 +82,73 @@ function ShopModeStartForm({
   };
 
   return (
-    <BottomSheet
-      isOpen={true}
-      onClose={onClose}
-      title="Start Live Shop Mode"
-      subtitle="Track every item in-store with live wallet impact and Buzz alerts (US-08)."
-    >
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <div>
-          <label
-            htmlFor="shop-start-source"
-            className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
-          >
-            Starting Cart
-          </label>
-          <select
-            id="shop-start-source"
-            value={linkedBasketId}
-            onChange={(e) => setLinkedBasketId(e.target.value)}
-            className="h-12 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 text-sm text-[var(--text-primary)]"
-          >
-            <option value="">Fresh Shopping Trip (Empty Cart)</option>
-            {plannedBaskets.map((b) => (
-              <option key={b.id} value={b.id}>
-                Pre-load Basket: {b.name} ({b.targetDate})
-              </option>
-            ))}
-          </select>
+    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      <div>
+        <label
+          htmlFor="shop-start-source"
+          className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
+        >
+          Starting Cart
+        </label>
+        <select
+          id="shop-start-source"
+          value={linkedBasketId}
+          onChange={(e) => setLinkedBasketId(e.target.value)}
+          className={INPUT_CLASS}
+        >
+          <option value="">Fresh Shopping Trip (Empty Cart)</option>
+          {plannedBaskets.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name} ({b.targetDate})
+            </option>
+          ))}
+        </select>
 
-          {selectedBasket && (
-            <p className="mt-1.5 text-xs text-[var(--text-muted)]">
-              Pre-loads active items (estimated{' '}
-              <MoneyDisplay cents={selectedSubtotal} className="font-semibold" />) and
-              excludes this planned basket from the horizon so it isn&rsquo;t counted twice.
-            </p>
-          )}
-        </div>
-
-        <CurrencyInput
-          label="Trip Spending Limit (optional)"
-          value={limitRaw}
-          allowNegative={false}
-          allowZero={false}
-          placeholder="e.g. 50.00"
-          helperText="Alerts you at 85% (Warning) and >100% (Critical) of your trip budget."
-          onValueChange={(raw, parsed) => {
-            setLimitRaw(raw);
-            setLimitCents(parsed);
-            if (error) setError(null);
-          }}
-        />
-
-        {error && (
-          <p role="alert" className="text-xs font-medium text-[var(--status-critical)]">
-            {error}
+        {selectedBasket && (
+          <p className="mt-1.5 text-xs text-[var(--text-muted)]">
+            Pré-carrega os itens ativos (estimativa{' '}
+            <MoneyDisplay cents={selectedSubtotal} className="font-semibold" />) sem
+            duplicar na previsão.
           </p>
         )}
+      </div>
 
-        <div className="flex gap-2.5 pt-1">
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-12 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-sm font-semibold text-[var(--text-primary)]"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={isStarting}
-            className="h-12 flex-1 rounded-xl bg-[var(--brand-honey)] px-4 text-sm font-bold text-[#0F0F12] transition hover:bg-[var(--brand-nectar)] disabled:opacity-50"
-          >
-            Enter Shop Mode
-          </button>
-        </div>
-      </form>
-    </BottomSheet>
+      <CurrencyInput
+        label="Trip Spending Limit (optional)"
+        value={limitRaw}
+        allowNegative={false}
+        allowZero={false}
+        placeholder="e.g. 50.00"
+        helperText="Avisa aos 85% e acima de 100% do limite definido."
+        onValueChange={(raw, parsed) => {
+          setLimitRaw(raw);
+          setLimitCents(parsed);
+          if (error) setError(null);
+        }}
+      />
+
+      {error && (
+        <p role="alert" className="text-xs font-medium text-[var(--status-critical)]">
+          {error}
+        </p>
+      )}
+
+      <div className="flex items-center justify-end gap-2 pt-2">
+        <button
+          type="button"
+          onClick={onClose}
+          className="h-10 rounded-xl px-4 text-sm font-medium text-[var(--text-muted)] transition hover:bg-neutral-100 hover:text-[var(--text-primary)] dark:hover:bg-neutral-800"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={isStarting}
+          className="h-10 rounded-xl bg-[var(--brand-honey)] px-5 text-sm font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)] disabled:opacity-50"
+        >
+          Enter Shop Mode
+        </button>
+      </div>
+    </form>
   );
 }

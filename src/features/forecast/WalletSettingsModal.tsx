@@ -10,11 +10,20 @@ export interface WalletSettingsModalProps {
   wallet: WalletSettings;
 }
 
+const INPUT_CLASS =
+  'h-11 w-full rounded-xl border border-neutral-200 bg-white px-3.5 text-sm text-[var(--text-primary)] transition placeholder:text-[var(--text-muted)]/60 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/30 focus:outline-none dark:border-neutral-800 dark:bg-neutral-900';
+
 export function WalletSettingsModal(props: WalletSettingsModalProps) {
-  if (!props.isOpen) {
-    return null;
-  }
-  return <WalletSettingsForm {...props} />;
+  return (
+    <BottomSheet
+      isOpen={props.isOpen}
+      onClose={props.onClose}
+      title="Wallet & Safety Buffer"
+      subtitle="Ajusta o saldo atual e o valor mínimo de reserva."
+    >
+      {props.isOpen && <WalletSettingsForm {...props} />}
+    </BottomSheet>
+  );
 }
 
 function WalletSettingsForm({ onClose, wallet }: WalletSettingsModalProps) {
@@ -48,7 +57,7 @@ function WalletSettingsForm({ onClose, wallet }: WalletSettingsModalProps) {
       return;
     }
     if (parsedBuffer === null || parsedBuffer < 0) {
-      setError('Enter a valid non-negative Safety Buffer (e.g., 200.00 or 0.00).');
+      setError('Enter a valid non-negative reserve (e.g., 200.00 or 0.00).');
       return;
     }
 
@@ -69,81 +78,74 @@ function WalletSettingsForm({ onClose, wallet }: WalletSettingsModalProps) {
   };
 
   return (
-    <BottomSheet
-      isOpen={true}
-      onClose={onClose}
-      title="Wallet & Safety Buffer"
-      subtitle="Manual balance overrides log an automatic audit entry (US-01)."
-    >
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <CurrencyInput
-          label="Current Wallet Balance"
-          value={balanceRaw}
-          allowNegative={true}
-          allowZero={true}
-          autoFocus={true}
-          onValueChange={(raw, parsed) => {
-            setBalanceRaw(raw);
-            setBalanceCents(parsed);
-            if (error) setError(null);
-          }}
-        />
+    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      <CurrencyInput
+        label="Saldo atual"
+        value={balanceRaw}
+        allowNegative={true}
+        allowZero={true}
+        autoFocus={true}
+        onValueChange={(raw, parsed) => {
+          setBalanceRaw(raw);
+          setBalanceCents(parsed);
+          if (error) setError(null);
+        }}
+      />
 
-        {balanceCents !== null && balanceCents !== wallet.currentBalanceCents && (
-          <div>
-            <label
-              htmlFor="balance-adj-note"
-              className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
-            >
-              Adjustment Note (optional)
-            </label>
-            <input
-              id="balance-adj-note"
-              type="text"
-              placeholder="e.g. Initial balance / Bank reconciliation"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              className="h-12 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 text-sm text-[var(--text-primary)] focus:border-[var(--brand-honey)] focus:outline-none"
-            />
-          </div>
-        )}
-
-        <CurrencyInput
-          label="Safety Buffer (Hive Reserve)"
-          value={bufferRaw}
-          allowNegative={false}
-          allowZero={true}
-          helperText="Minimum balance you want to protect across every horizon."
-          onValueChange={(raw, parsed) => {
-            setBufferRaw(raw);
-            setBufferCents(parsed);
-            if (error) setError(null);
-          }}
-        />
-
-        {error && (
-          <p role="alert" className="text-xs font-medium text-[var(--status-critical)]">
-            {error}
-          </p>
-        )}
-
-        <div className="flex gap-2.5 pt-1">
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-12 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-sm font-semibold text-[var(--text-primary)]"
+      {balanceCents !== null && balanceCents !== wallet.currentBalanceCents && (
+        <div>
+          <label
+            htmlFor="balance-adj-note"
+            className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
           >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={isSaving}
-            className="h-12 flex-1 rounded-xl bg-[var(--brand-honey)] px-4 text-sm font-bold text-[#0F0F12] transition hover:bg-[var(--brand-nectar)] disabled:opacity-50"
-          >
-            Save Settings
-          </button>
+            Nota do ajuste (opcional)
+          </label>
+          <input
+            id="balance-adj-note"
+            type="text"
+            placeholder="e.g. Saldo inicial / Reconciliação"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            className={INPUT_CLASS}
+          />
         </div>
-      </form>
-    </BottomSheet>
+      )}
+
+      <CurrencyInput
+        label="Reserva"
+        value={bufferRaw}
+        allowNegative={false}
+        allowZero={true}
+        helperText="Saldo mínimo que pretendes proteger em qualquer horizonte."
+        onValueChange={(raw, parsed) => {
+          setBufferRaw(raw);
+          setBufferCents(parsed);
+          if (error) setError(null);
+        }}
+      />
+
+      {error && (
+        <p role="alert" className="text-xs font-medium text-[var(--status-critical)]">
+          {error}
+        </p>
+      )}
+
+      <div className="flex items-center justify-end gap-2 pt-2">
+        <button
+          type="button"
+          onClick={onClose}
+          className="h-10 rounded-xl px-4 text-sm font-medium text-[var(--text-muted)] transition hover:bg-neutral-100 hover:text-[var(--text-primary)] dark:hover:bg-neutral-800"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={isSaving}
+          className="h-10 rounded-xl bg-[var(--brand-honey)] px-5 text-sm font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)] disabled:opacity-50"
+        >
+          Save Settings
+        </button>
+      </div>
+    </form>
   );
 }

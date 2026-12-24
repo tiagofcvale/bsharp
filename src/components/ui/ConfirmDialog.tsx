@@ -23,22 +23,24 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   return (
     <BottomSheet isOpen={isOpen} onClose={onCancel} title={title}>
-      <p className="text-sm text-[var(--text-muted)]">{description}</p>
-      <div className="mt-5 flex gap-2.5">
+      <p className="text-sm leading-relaxed text-[var(--text-muted)]">
+        {description}
+      </p>
+      <div className="mt-6 flex items-center justify-end gap-2">
         <button
           type="button"
           onClick={onCancel}
-          className="h-12 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-sm font-semibold text-[var(--text-primary)] transition hover:opacity-90"
+          className="h-10 rounded-xl px-4 text-sm font-medium text-[var(--text-muted)] transition hover:bg-neutral-100 hover:text-[var(--text-primary)] dark:hover:bg-neutral-800"
         >
           {cancelLabel}
         </button>
         <button
           type="button"
           onClick={onConfirm}
-          className={`h-12 flex-1 rounded-xl px-4 text-sm font-bold transition ${
+          className={`h-10 rounded-xl px-5 text-sm font-bold transition ${
             tone === 'danger'
               ? 'bg-[var(--status-critical)] text-white hover:opacity-90'
-              : 'bg-[var(--brand-honey)] text-[#0F0F12] hover:bg-[var(--brand-nectar)]'
+              : 'bg-[var(--brand-honey)] text-[#111111] hover:bg-[var(--brand-nectar)]'
           }`}
         >
           {confirmLabel}

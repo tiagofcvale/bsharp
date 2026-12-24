@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { AlertCircle, Search, X } from 'lucide-react';
 import {
   createRetailBarcodeReader,
@@ -20,10 +21,11 @@ export interface BarcodeScannerModalProps {
 type CameraState = 'starting' | 'scanning' | 'unavailable' | 'denied';
 
 export function BarcodeScannerModal(props: BarcodeScannerModalProps) {
-  if (!props.isOpen) {
-    return null;
-  }
-  return <BarcodeScannerDialog {...props} />;
+  return (
+    <AnimatePresence>
+      {props.isOpen && <BarcodeScannerDialog key="barcode-scanner" {...props} />}
+    </AnimatePresence>
+  );
 }
 
 function BarcodeScannerDialog({
@@ -33,16 +35,45 @@ function BarcodeScannerDialog({
   subtitle = 'Aponta a câmara para o código EAN ou escreve abaixo.',
   createReader = createRetailBarcodeReader,
 }: BarcodeScannerModalProps) {
+  const prefersReducedMotion = useReducedMotion();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const onDetectedRef = useRef(onDetected);
+  const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [cameraState, setCameraState] = useState<CameraState>('starting');
+  const [isConfirmed, setIsConfirmed] = useState(false);
   const [manualCode, setManualCode] = useState('');
   const [manualError, setManualError] = useState<string | null>(null);
 
   useEffect(() => {
     onDetectedRef.current = onDetected;
   }, [onDetected]);
+
+  useEffect(() => {
+    return () => {
+      if (confirmTimerRef.current !== null) {
+        clearTimeout(confirmTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerConfirmAndEmit = useCallback(
+    (barcode: string) => {
+      if (confirmTimerRef.current !== null) {
+        return;
+      }
+      if (prefersReducedMotion) {
+        onDetectedRef.current(barcode);
+        return;
+      }
+      setIsConfirmed(true);
+      confirmTimerRef.current = setTimeout(() => {
+        confirmTimerRef.current = null;
+        onDetectedRef.current(barcode);
+      }, 340);
+    },
+    [prefersReducedMotion],
+  );
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -130,7 +161,7 @@ function BarcodeScannerDialog({
                     navigator.vibrate(35);
                   }
                   stopHardware();
-                  onDetectedRef.current(candidate);
+                  triggerConfirmAndEmit(candidate);
                   return;
                 }
               }
@@ -160,7 +191,7 @@ function BarcodeScannerDialog({
       cancelled = true;
       stopHardware();
     };
-  }, [createReader]);
+  }, [createReader, triggerConfirmAndEmit]);
 
   const handleManualSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -170,14 +201,18 @@ function BarcodeScannerDialog({
       return;
     }
     setManualError(null);
-    onDetected(normalized);
+    triggerConfirmAndEmit(normalized);
   };
 
   return (
-    <div
+    <motion.div
       role="dialog"
       aria-modal="true"
       aria-label={title}
+      initial={prefersReducedMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: prefersReducedMotion ? 0 : 0.15 }}
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
@@ -185,7 +220,22 @@ function BarcodeScannerDialog({
         }
       }}
     >
-      <div className="w-full max-w-md rounded-t-3xl border border-neutral-800 bg-[#121215] p-5 text-neutral-100 shadow-2xl sm:rounded-3xl">
+      <motion.div
+        initial={
+          prefersReducedMotion ? false : { opacity: 0, scale: 0.96, y: 8 }
+        }
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={
+          prefersReducedMotion
+            ? { opacity: 0 }
+            : { opacity: 0, scale: 0.96, y: 8 }
+        }
+        transition={{
+          duration: prefersReducedMotion ? 0 : 0.18,
+          ease: [0.22, 1, 0.36, 1],
+        }}
+        className="w-full max-w-md rounded-t-3xl border border-neutral-800 bg-[#121215] p-5 text-neutral-100 shadow-2xl sm:rounded-2xl sm:p-6"
+      >
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-white">{title}</h2>
@@ -195,7 +245,7 @@ function BarcodeScannerDialog({
             type="button"
             onClick={onClose}
             aria-label="Close scanner"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-neutral-400 transition hover:bg-neutral-800 hover:text-white"
+            className="-mt-1 -mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-neutral-400 transition hover:bg-neutral-800 hover:text-white"
           >
             <X className="h-4.5 w-4.5" aria-hidden="true" />
           </button>
@@ -204,7 +254,7 @@ function BarcodeScannerDialog({
         {/* Focused Dark Camera Viewfinder with Stylized Amber Corners & BorderBeam */}
         <div className="relative mt-4 aspect-video w-full overflow-hidden rounded-2xl bg-[#09090B] ring-1 ring-neutral-800">
           <BorderBeam
-            active={cameraState === 'scanning'}
+            active={cameraState === 'scanning' && !isConfirmed}
             borderWidth={1.5}
             duration={4}
             className="z-10"
@@ -218,7 +268,7 @@ function BarcodeScannerDialog({
             }`}
           />
 
-          {cameraState === 'scanning' && (
+          {cameraState === 'scanning' && !isConfirmed && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
               <div className="relative h-28 w-64">
                 {/* 4 Stylized Amber Viewfinder Corners */}
@@ -232,22 +282,62 @@ function BarcodeScannerDialog({
             </div>
           )}
 
-          {cameraState === 'starting' && (
+          {cameraState === 'starting' && !isConfirmed && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center text-neutral-200">
               <BeeLoader label="A iniciar câmara…" className="text-neutral-200" />
             </div>
           )}
 
-          {(cameraState === 'denied' || cameraState === 'unavailable') && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center text-neutral-300">
-              <AlertCircle className="h-6 w-6 text-[#F59E0B]" aria-hidden="true" />
-              <p className="text-xs leading-relaxed">
-                {cameraState === 'denied'
-                  ? 'Camera permission was blocked. Enter the barcode below.'
-                  : 'Camera is unavailable on this device. Enter the barcode below.'}
-              </p>
-            </div>
-          )}
+          {(cameraState === 'denied' || cameraState === 'unavailable') &&
+            !isConfirmed && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center text-neutral-300">
+                <AlertCircle className="h-6 w-6 text-[#F59E0B]" aria-hidden="true" />
+                <p className="text-xs leading-relaxed">
+                  {cameraState === 'denied'
+                    ? 'Camera permission was blocked. Enter the barcode below.'
+                    : 'Camera is unavailable on this device. Enter the barcode below.'}
+                </p>
+              </div>
+            )}
+
+          {/* Hexagonal Green/Amber Scan Confirmation Flash (~350ms) */}
+          <AnimatePresence>
+            {isConfirmed && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.72 }}
+                animate={{ opacity: [0, 1, 1, 0.85], scale: [0.72, 1.06, 1] }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.32, ease: 'easeOut' }}
+                aria-label="Código lido"
+                className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/45"
+              >
+                <svg viewBox="0 0 80 80" className="h-18 w-18" fill="none">
+                  <polygon
+                    points="40,6 70,23 70,57 40,74 10,57 10,23"
+                    fill="#10B981"
+                    fillOpacity="0.16"
+                    stroke="#10B981"
+                    strokeWidth="3"
+                    strokeLinejoin="round"
+                  />
+                  <polygon
+                    points="40,14 63,27 63,53 40,66 17,53 17,27"
+                    stroke="#F59E0B"
+                    strokeWidth="1.5"
+                    strokeOpacity="0.85"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M30 40.5 L37 47.5 L51 33.5"
+                    stroke="#34D399"
+                    strokeWidth="3.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         {/* Simplified Manual Fallback */}
@@ -274,7 +364,8 @@ function BarcodeScannerDialog({
             />
             <button
               type="submit"
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#F59E0B] px-4 text-xs font-bold text-[#111111] transition hover:bg-[#FBBF24]"
+              disabled={isConfirmed}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#F59E0B] px-4 text-xs font-bold text-[#111111] transition hover:bg-[#FBBF24] disabled:opacity-60"
             >
               <Search className="h-3.5 w-3.5" aria-hidden="true" />
               Pesquisar
@@ -286,7 +377,7 @@ function BarcodeScannerDialog({
             </p>
           )}
         </form>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

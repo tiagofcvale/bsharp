@@ -571,14 +571,20 @@ function TripLimitModal({
   onClose: () => void;
   currentLimitCents?: Cents;
 }) {
-  if (!isOpen) {
-    return null;
-  }
   return (
-    <TripLimitForm
+    <BottomSheet
+      isOpen={isOpen}
       onClose={onClose}
-      currentLimitCents={currentLimitCents}
-    />
+      title="Trip Spending Limit"
+      subtitle="Deixa vazio para remover o limite."
+    >
+      {isOpen && (
+        <TripLimitForm
+          onClose={onClose}
+          currentLimitCents={currentLimitCents}
+        />
+      )}
+    </BottomSheet>
   );
 }
 
@@ -614,46 +620,46 @@ function TripLimitForm({
   };
 
   return (
-    <BottomSheet
-      isOpen={true}
-      onClose={onClose}
-      title="Trip Spending Limit"
-      subtitle="Leave empty to clear the trip limit."
-    >
-      <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
-        <CurrencyInput
-          label="Maximum Trip Budget"
-          value={raw}
-          allowNegative={false}
-          allowZero={false}
-          autoFocus={true}
-          onValueChange={(nextRaw, parsed) => {
-            setRaw(nextRaw);
-            setCents(parsed);
-            if (error) setError(null);
-          }}
-          error={error}
-        />
-        <div className="flex gap-2.5">
-          {currentLimitCents !== undefined && (
-            <button
-              type="button"
-              onClick={() => {
-                void updateShopTripLimit(undefined).then(onClose);
-              }}
-              className="h-12 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-xs font-bold text-[var(--status-critical)]"
-            >
-              Remove Limit
-            </button>
-          )}
+    <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
+      <CurrencyInput
+        label="Maximum Trip Budget"
+        value={raw}
+        allowNegative={false}
+        allowZero={false}
+        autoFocus={true}
+        onValueChange={(nextRaw, parsed) => {
+          setRaw(nextRaw);
+          setCents(parsed);
+          if (error) setError(null);
+        }}
+        error={error}
+      />
+      <div className="flex items-center justify-end gap-2 pt-2">
+        {currentLimitCents !== undefined && (
           <button
-            type="submit"
-            className="h-12 flex-1 rounded-xl bg-[var(--brand-honey)] px-4 text-sm font-bold text-[#0F0F12]"
+            type="button"
+            onClick={() => {
+              void updateShopTripLimit(undefined).then(onClose);
+            }}
+            className="mr-auto h-10 rounded-xl px-3 text-xs font-medium text-[var(--status-critical)] transition hover:bg-[#EF4444]/8"
           >
-            Save Limit
+            Remove Limit
           </button>
-        </div>
-      </form>
-    </BottomSheet>
+        )}
+        <button
+          type="button"
+          onClick={onClose}
+          className="h-10 rounded-xl px-4 text-sm font-medium text-[var(--text-muted)] transition hover:bg-neutral-100 hover:text-[var(--text-primary)] dark:hover:bg-neutral-800"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          className="h-10 rounded-xl bg-[var(--brand-honey)] px-5 text-sm font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)]"
+        >
+          Save Limit
+        </button>
+      </div>
+    </form>
   );
 }

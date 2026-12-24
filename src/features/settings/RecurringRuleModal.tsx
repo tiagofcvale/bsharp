@@ -11,11 +11,22 @@ export interface RecurringRuleModalProps {
   editingRule?: RecurringRule | null;
 }
 
+const INPUT_CLASS =
+  'h-11 w-full rounded-xl border border-neutral-200 bg-white px-3.5 text-sm text-[var(--text-primary)] transition placeholder:text-[var(--text-muted)]/60 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/30 focus:outline-none dark:border-neutral-800 dark:bg-neutral-900';
+
 export function RecurringRuleModal(props: RecurringRuleModalProps) {
-  if (!props.isOpen) {
-    return null;
-  }
-  return <RecurringRuleForm {...props} />;
+  const isEditing = Boolean(props.editingRule);
+
+  return (
+    <BottomSheet
+      isOpen={props.isOpen}
+      onClose={props.onClose}
+      title={isEditing ? 'Edit Recurring Commitment' : 'New Recurring Commitment'}
+      subtitle="Projetado automaticamente no horizonte de previsão."
+    >
+      {props.isOpen && <RecurringRuleForm {...props} />}
+    </BottomSheet>
+  );
 }
 
 function RecurringRuleForm({ onClose, editingRule }: RecurringRuleModalProps) {
@@ -80,164 +91,156 @@ function RecurringRuleForm({ onClose, editingRule }: RecurringRuleModalProps) {
   };
 
   return (
-    <BottomSheet
-      isOpen={true}
-      onClose={onClose}
-      title={isEditing ? 'Edit Recurring Commitment' : 'New Recurring Commitment'}
-      subtitle="Automatically projected whenever your planning horizon spans its date (US-03)."
-    >
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <div className="grid grid-cols-2 gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-1">
-          <button
-            type="button"
-            onClick={() => setType('expense')}
-            className={`h-11 rounded-lg text-xs font-bold transition ${
-              type === 'expense'
-                ? 'bg-[var(--brand-honey)] text-[#0F0F12]'
-                : 'text-[var(--text-muted)]'
-            }`}
-          >
-            Fixed Expense (−)
-          </button>
-          <button
-            type="button"
-            onClick={() => setType('income')}
-            className={`h-11 rounded-lg text-xs font-bold transition ${
-              type === 'income'
-                ? 'bg-[var(--status-safe)] text-white'
-                : 'text-[var(--text-muted)]'
-            }`}
-          >
-            Recurring Income (+)
-          </button>
-        </div>
+    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      <div className="grid grid-cols-2 gap-1 rounded-xl bg-neutral-100 p-1 dark:bg-neutral-900">
+        <button
+          type="button"
+          onClick={() => setType('expense')}
+          className={`h-9 rounded-lg text-xs font-semibold transition ${
+            type === 'expense'
+              ? 'bg-white text-[var(--text-primary)] shadow-2xs dark:bg-neutral-800'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          Fixed Expense (−)
+        </button>
+        <button
+          type="button"
+          onClick={() => setType('income')}
+          className={`h-9 rounded-lg text-xs font-semibold transition ${
+            type === 'income'
+              ? 'bg-[var(--status-safe)] text-white shadow-2xs'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          Recurring Income (+)
+        </button>
+      </div>
 
-        <div>
-          <label
-            htmlFor="rec-title"
-            className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
-          >
-            Title
-          </label>
-          <input
-            id="rec-title"
-            type="text"
-            autoFocus={true}
-            placeholder={type === 'income' ? 'e.g. Monthly Salary' : 'e.g. Apartment Rent'}
-            value={title}
-            onChange={(e) => {
-              setTitle(e.target.value);
-              if (error) setError(null);
-            }}
-            className="h-12 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 text-sm text-[var(--text-primary)] focus:border-[var(--brand-honey)] focus:outline-none"
-          />
-        </div>
-
-        <CurrencyInput
-          label="Amount"
-          value={amountRaw}
-          allowNegative={false}
-          allowZero={false}
-          onValueChange={(raw, parsed) => {
-            setAmountRaw(raw);
-            setAmountCents(parsed);
+      <div>
+        <label
+          htmlFor="rec-title"
+          className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
+        >
+          Title
+        </label>
+        <input
+          id="rec-title"
+          type="text"
+          autoFocus={true}
+          placeholder={type === 'income' ? 'e.g. Monthly Salary' : 'e.g. Apartment Rent'}
+          value={title}
+          onChange={(e) => {
+            setTitle(e.target.value);
             if (error) setError(null);
           }}
+          className={INPUT_CLASS}
         />
+      </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <CurrencyInput
+        label="Amount"
+        value={amountRaw}
+        allowNegative={false}
+        allowZero={false}
+        onValueChange={(raw, parsed) => {
+          setAmountRaw(raw);
+          setAmountCents(parsed);
+          if (error) setError(null);
+        }}
+      />
+
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label
+            htmlFor="rec-frequency"
+            className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
+          >
+            Frequency
+          </label>
+          <select
+            id="rec-frequency"
+            value={frequency}
+            onChange={(e) => setFrequency(e.target.value as RecurringFrequency)}
+            className={INPUT_CLASS}
+          >
+            <option value="monthly">Monthly</option>
+            <option value="weekly">Weekly</option>
+          </select>
+        </div>
+
+        {frequency === 'monthly' ? (
           <div>
             <label
-              htmlFor="rec-frequency"
-              className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
+              htmlFor="rec-day-of-month"
+              className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
             >
-              Frequency
+              Day of Month
+            </label>
+            <input
+              id="rec-day-of-month"
+              type="number"
+              min={1}
+              max={31}
+              value={dayOfMonth}
+              onChange={(e) =>
+                setDayOfMonth(Math.min(31, Math.max(1, Number(e.target.value) || 1)))
+              }
+              className={`${INPUT_CLASS} font-mono tabular-nums`}
+            />
+          </div>
+        ) : (
+          <div>
+            <label
+              htmlFor="rec-day-of-week"
+              className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
+            >
+              Weekday
             </label>
             <select
-              id="rec-frequency"
-              value={frequency}
-              onChange={(e) => setFrequency(e.target.value as RecurringFrequency)}
-              className="h-12 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--brand-honey)] focus:outline-none"
+              id="rec-day-of-week"
+              value={dayOfWeek}
+              onChange={(e) => setDayOfWeek(Number(e.target.value))}
+              className={INPUT_CLASS}
             >
-              <option value="monthly">Monthly</option>
-              <option value="weekly">Weekly</option>
+              {WEEKDAY_NAMES.map((dayName, idx) => (
+                <option key={dayName} value={idx}>
+                  {dayName}
+                </option>
+              ))}
             </select>
           </div>
-
-          {frequency === 'monthly' ? (
-            <div>
-              <label
-                htmlFor="rec-day-of-month"
-                className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
-              >
-                Day of Month (1–31)
-              </label>
-              <input
-                id="rec-day-of-month"
-                type="number"
-                min={1}
-                max={31}
-                value={dayOfMonth}
-                onChange={(e) =>
-                  setDayOfMonth(Math.min(31, Math.max(1, Number(e.target.value) || 1)))
-                }
-                className="h-12 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 font-mono text-sm tabular-nums text-[var(--text-primary)] focus:border-[var(--brand-honey)] focus:outline-none"
-              />
-            </div>
-          ) : (
-            <div>
-              <label
-                htmlFor="rec-day-of-week"
-                className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
-              >
-                Weekday
-              </label>
-              <select
-                id="rec-day-of-week"
-                value={dayOfWeek}
-                onChange={(e) => setDayOfWeek(Number(e.target.value))}
-                className="h-12 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--brand-honey)] focus:outline-none"
-              >
-                {WEEKDAY_NAMES.map((dayName, idx) => (
-                  <option key={dayName} value={idx}>
-                    {dayName}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-        </div>
-
-        {frequency === 'monthly' && dayOfMonth >= 29 && (
-          <p className="text-xs text-[var(--text-muted)]">
-            Short-month rule: Days 29–31 automatically clamp onto the last valid day of
-            shorter months (e.g., Feb 28/29 or day 30).
-          </p>
         )}
+      </div>
 
-        {error && (
-          <p role="alert" className="text-xs font-medium text-[var(--status-critical)]">
-            {error}
-          </p>
-        )}
+      {frequency === 'monthly' && dayOfMonth >= 29 && (
+        <p className="text-xs text-[var(--text-muted)]">
+          Em meses mais curtos, ajusta automaticamente para o último dia do mês.
+        </p>
+      )}
 
-        <div className="flex gap-2.5 pt-1">
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-12 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-sm font-semibold text-[var(--text-primary)]"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={isSaving}
-            className="h-12 flex-1 rounded-xl bg-[var(--brand-honey)] px-4 text-sm font-bold text-[#0F0F12] transition hover:bg-[var(--brand-nectar)] disabled:opacity-50"
-          >
-            {isEditing ? 'Update Rule' : 'Save Rule'}
-          </button>
-        </div>
-      </form>
-    </BottomSheet>
+      {error && (
+        <p role="alert" className="text-xs font-medium text-[var(--status-critical)]">
+          {error}
+        </p>
+      )}
+
+      <div className="flex items-center justify-end gap-2 pt-2">
+        <button
+          type="button"
+          onClick={onClose}
+          className="h-10 rounded-xl px-4 text-sm font-medium text-[var(--text-muted)] transition hover:bg-neutral-100 hover:text-[var(--text-primary)] dark:hover:bg-neutral-800"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={isSaving}
+          className="h-10 rounded-xl bg-[var(--brand-honey)] px-5 text-sm font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)] disabled:opacity-50"
+        >
+          {isEditing ? 'Update Rule' : 'Save Rule'}
+        </button>
+      </div>
+    </form>
   );
 }

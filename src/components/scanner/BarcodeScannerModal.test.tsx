@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { BarcodeScannerModal } from './BarcodeScannerModal';
 
 describe('BarcodeScannerModal (US-05)', () => {
@@ -27,9 +27,11 @@ describe('BarcodeScannerModal (US-05)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/valid 8 to 14-digit barcode/i);
     expect(onDetected).not.toHaveBeenCalled();
 
-    // Accepts valid EAN-13 with spaces/hyphens and normalizes it
+    // Accepts valid EAN-13 with spaces/hyphens and normalizes it (after confirmation flash)
     fireEvent.change(input, { target: { value: '5601-2345-67890' } });
     fireEvent.click(submitBtn);
-    expect(onDetected).toHaveBeenCalledWith('5601234567890');
+    await waitFor(() => {
+      expect(onDetected).toHaveBeenCalledWith('5601234567890');
+    });
   });
 });

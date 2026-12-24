@@ -15,6 +15,9 @@ const QUICK_CATEGORIES = [
   'Other',
 ] as const;
 
+const INPUT_CLASS =
+  'h-11 w-full rounded-xl border border-neutral-200 bg-white px-3.5 text-sm text-[var(--text-primary)] transition placeholder:text-[var(--text-muted)]/60 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/30 focus:outline-none dark:border-neutral-800 dark:bg-neutral-900';
+
 export interface TransactionModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -23,10 +26,18 @@ export interface TransactionModalProps {
 }
 
 export function TransactionModal(props: TransactionModalProps) {
-  if (!props.isOpen) {
-    return null;
-  }
-  return <TransactionForm {...props} />;
+  const isEditing = Boolean(props.editingTransaction);
+
+  return (
+    <BottomSheet
+      isOpen={props.isOpen}
+      onClose={props.onClose}
+      title={isEditing ? 'Edit Transaction' : 'Record Actual Transaction'}
+      subtitle="Atualiza de imediato o teu saldo e previsão."
+    >
+      {props.isOpen && <TransactionForm {...props} />}
+    </BottomSheet>
+  );
 }
 
 function TransactionForm({
@@ -94,135 +105,128 @@ function TransactionForm({
   };
 
   return (
-    <BottomSheet
-      isOpen={true}
-      onClose={onClose}
-      title={isEditing ? 'Edit Transaction' : 'Record Actual Transaction'}
-      subtitle="Immediately updates your wallet balance and daily forecast (US-02)."
-    >
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        {/* Segmented Type Selector */}
-        <div className="grid grid-cols-2 gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-1">
-          <button
-            type="button"
-            onClick={() => setType('expense')}
-            className={`h-11 rounded-lg text-xs font-bold transition ${
-              type === 'expense'
-                ? 'bg-[var(--brand-honey)] text-[#0F0F12]'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-            }`}
+    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      {/* Clean Segmented Type Selector */}
+      <div className="grid grid-cols-2 gap-1 rounded-xl bg-neutral-100 p-1 dark:bg-neutral-900">
+        <button
+          type="button"
+          onClick={() => setType('expense')}
+          className={`h-9 rounded-lg text-xs font-semibold transition ${
+            type === 'expense'
+              ? 'bg-white text-[var(--text-primary)] shadow-2xs dark:bg-neutral-800'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          Expense (−)
+        </button>
+        <button
+          type="button"
+          onClick={() => setType('income')}
+          className={`h-9 rounded-lg text-xs font-semibold transition ${
+            type === 'income'
+              ? 'bg-[var(--status-safe)] text-white shadow-2xs'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          Income (+)
+        </button>
+      </div>
+
+      <CurrencyInput
+        label="Amount"
+        value={amountRaw}
+        allowNegative={false}
+        allowZero={false}
+        autoFocus={true}
+        onValueChange={(raw, parsed) => {
+          setAmountRaw(raw);
+          setAmountCents(parsed);
+          if (error) setError(null);
+        }}
+      />
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label
+            htmlFor="tx-date"
+            className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
           >
-            Expense (−)
-          </button>
-          <button
-            type="button"
-            onClick={() => setType('income')}
-            className={`h-11 rounded-lg text-xs font-bold transition ${
-              type === 'income'
-                ? 'bg-[var(--status-safe)] text-white'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            Income (+)
-          </button>
-        </div>
-
-        <CurrencyInput
-          label="Amount"
-          value={amountRaw}
-          allowNegative={false}
-          allowZero={false}
-          autoFocus={true}
-          onValueChange={(raw, parsed) => {
-            setAmountRaw(raw);
-            setAmountCents(parsed);
-            if (error) setError(null);
-          }}
-        />
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="tx-date"
-              className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
-            >
-              Date
-            </label>
-            <input
-              id="tx-date"
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="h-12 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 font-mono text-sm tabular-nums text-[var(--text-primary)] focus:border-[var(--brand-honey)] focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="tx-description"
-              className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
-            >
-              Description
-            </label>
-            <input
-              id="tx-description"
-              type="text"
-              placeholder={type === 'income' ? 'e.g. Salary / Refund' : 'e.g. Supermarket'}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="h-12 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 text-sm text-[var(--text-primary)] focus:border-[var(--brand-honey)] focus:outline-none"
-            />
-          </div>
+            Date
+          </label>
+          <input
+            id="tx-date"
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className={`${INPUT_CLASS} font-mono tabular-nums`}
+          />
         </div>
 
         <div>
-          <span className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]">
-            Category (optional)
-          </span>
-          <div className="flex flex-wrap gap-1.5">
-            {QUICK_CATEGORIES.map((chip) => {
-              const selected = category === chip;
-              return (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => setCategory(selected ? '' : chip)}
-                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
-                    selected
-                      ? 'border-[var(--brand-honey)] bg-[var(--brand-honey)] text-[#0F0F12]'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'
-                  }`}
-                >
-                  {chip}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {error && (
-          <p role="alert" className="text-xs font-medium text-[var(--status-critical)]">
-            {error}
-          </p>
-        )}
-
-        <div className="flex gap-2.5 pt-1">
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-12 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-sm font-semibold text-[var(--text-primary)]"
+          <label
+            htmlFor="tx-description"
+            className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
           >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={isSaving}
-            className="h-12 flex-1 rounded-xl bg-[var(--brand-honey)] px-4 text-sm font-bold text-[#0F0F12] transition hover:bg-[var(--brand-nectar)] disabled:opacity-50"
-          >
-            {isEditing ? 'Update' : 'Save Transaction'}
-          </button>
+            Description
+          </label>
+          <input
+            id="tx-description"
+            type="text"
+            placeholder={type === 'income' ? 'e.g. Salary / Refund' : 'e.g. Supermarket'}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className={INPUT_CLASS}
+          />
         </div>
-      </form>
-    </BottomSheet>
+      </div>
+
+      <div>
+        <span className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]">
+          Category
+        </span>
+        <div className="flex flex-wrap gap-1.5">
+          {QUICK_CATEGORIES.map((chip) => {
+            const selected = category === chip;
+            return (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => setCategory(selected ? '' : chip)}
+                className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                  selected
+                    ? 'border-[var(--brand-honey)] bg-[var(--brand-honey)] font-semibold text-[#111111]'
+                    : 'border-neutral-200 bg-white text-[var(--text-muted)] hover:text-[var(--text-primary)] dark:border-neutral-800 dark:bg-neutral-900'
+                }`}
+              >
+                {chip}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {error && (
+        <p role="alert" className="text-xs font-medium text-[var(--status-critical)]">
+          {error}
+        </p>
+      )}
+
+      <div className="flex items-center justify-end gap-2 pt-2">
+        <button
+          type="button"
+          onClick={onClose}
+          className="h-10 rounded-xl px-4 text-sm font-medium text-[var(--text-muted)] transition hover:bg-neutral-100 hover:text-[var(--text-primary)] dark:hover:bg-neutral-800"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={isSaving}
+          className="h-10 rounded-xl bg-[var(--brand-honey)] px-5 text-sm font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)] disabled:opacity-50"
+        >
+          {isEditing ? 'Update' : 'Save Transaction'}
+        </button>
+      </div>
+    </form>
   );
 }

@@ -13,11 +13,27 @@ export interface ShopCartAddModalProps {
   editingCartItem?: ShopCartItem | null;
 }
 
+const INPUT_CLASS =
+  'h-11 w-full rounded-xl border border-neutral-200 bg-white px-3.5 text-sm text-[var(--text-primary)] transition placeholder:text-[var(--text-muted)]/60 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/30 focus:outline-none dark:border-neutral-800 dark:bg-neutral-900';
+
 export function ShopCartAddModal(props: ShopCartAddModalProps) {
-  if (!props.isOpen) {
-    return null;
-  }
-  return <ShopCartAddForm {...props} />;
+  const isEditing = Boolean(props.editingCartItem);
+  const title = isEditing
+    ? 'Edit Cart Item'
+    : props.lookupSeed
+      ? 'Confirm Shelf Price'
+      : 'Add Manual Item';
+
+  return (
+    <BottomSheet
+      isOpen={props.isOpen}
+      onClose={props.onClose}
+      title={title}
+      subtitle="Atualiza o total do carrinho em tempo real."
+    >
+      {props.isOpen && <ShopCartAddForm {...props} />}
+    </BottomSheet>
+  );
 }
 
 function ShopCartAddForm({
@@ -115,120 +131,107 @@ function ShopCartAddForm({
   };
 
   return (
-    <BottomSheet
-      isOpen={true}
-      onClose={onClose}
-      title={
-        isEditing
-          ? 'Edit Cart Item'
-          : lookupSeed
-            ? 'Confirm Shelf Price'
-            : 'Add Manual / Weighted Item'
-      }
-      subtitle="Updates your live cart total and wallet projection immediately (US-08)."
-    >
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        {!isEditing && !lookupSeed && catalogItems.length > 0 && (
-          <div>
-            <label
-              htmlFor="shop-cat-pick"
-              className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
-            >
-              Pick from Local Catalog (optional)
-            </label>
-            <select
-              id="shop-cat-pick"
-              value={selectedCatalogId}
-              onChange={(e) => handleCatalogPick(e.target.value)}
-              className="h-11 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs text-[var(--text-primary)]"
-            >
-              <option value="">— Fresh Produce / Bakery / Ad-hoc —</option>
-              {catalogItems.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} (€{centsToInputString(c.currentPriceCents)})
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      {!isEditing && !lookupSeed && catalogItems.length > 0 && (
+        <div>
+          <label
+            htmlFor="shop-cat-pick"
+            className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
+          >
+            Escolher do catálogo (opcional)
+          </label>
+          <select
+            id="shop-cat-pick"
+            value={selectedCatalogId}
+            onChange={(e) => handleCatalogPick(e.target.value)}
+            className={INPUT_CLASS}
+          >
+            <option value="">— Entrada manual —</option>
+            {catalogItems.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} (€{centsToInputString(c.currentPriceCents)})
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      <div>
+        <label
+          htmlFor="shop-item-name"
+          className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
+        >
+          Item Name
+        </label>
+        <input
+          id="shop-item-name"
+          type="text"
+          autoFocus={!shouldFocusPrice}
+          placeholder="e.g. Bananas (kg) / Fresh Bread"
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            if (error) setError(null);
+          }}
+          className={INPUT_CLASS}
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <CurrencyInput
+          label="Shelf Unit Price"
+          value={priceRaw}
+          allowNegative={false}
+          allowZero={true}
+          autoFocus={shouldFocusPrice}
+          onValueChange={(raw, parsed) => {
+            setPriceRaw(raw);
+            setPriceCents(parsed);
+            if (error) setError(null);
+          }}
+        />
 
         <div>
           <label
-            htmlFor="shop-item-name"
-            className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
+            htmlFor="shop-item-qty"
+            className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
           >
-            Item Name
+            Qty / Weight
           </label>
           <input
-            id="shop-item-name"
-            type="text"
-            autoFocus={!shouldFocusPrice}
-            placeholder="e.g. Bananas (kg) / Fresh Bread / Yogurt"
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              if (error) setError(null);
-            }}
-            className="h-12 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 text-sm text-[var(--text-primary)] focus:border-[var(--brand-honey)] focus:outline-none"
+            id="shop-item-qty"
+            type="number"
+            step="any"
+            min="0.01"
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.value)}
+            className={`${INPUT_CLASS} font-mono text-base tabular-nums`}
           />
         </div>
+      </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <CurrencyInput
-            label="Shelf Unit Price"
-            value={priceRaw}
-            allowNegative={false}
-            allowZero={true}
-            autoFocus={shouldFocusPrice}
-            onValueChange={(raw, parsed) => {
-              setPriceRaw(raw);
-              setPriceCents(parsed);
-              if (error) setError(null);
-            }}
-          />
+      {error && (
+        <p role="alert" className="text-xs font-medium text-[var(--status-critical)]">
+          {error}
+        </p>
+      )}
 
-          <div>
-            <label
-              htmlFor="shop-item-qty"
-              className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
-            >
-              Qty / Weight
-            </label>
-            <input
-              id="shop-item-qty"
-              type="number"
-              step="any"
-              min="0.01"
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-              className="h-12 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 font-mono text-base tabular-nums text-[var(--text-primary)]"
-            />
-          </div>
-        </div>
-
-        {error && (
-          <p role="alert" className="text-xs font-medium text-[var(--status-critical)]">
-            {error}
-          </p>
-        )}
-
-        <div className="flex gap-2.5 pt-1">
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-12 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-sm font-semibold text-[var(--text-primary)]"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={isSaving}
-            className="h-12 flex-1 rounded-xl bg-[var(--brand-honey)] px-4 text-sm font-bold text-[#0F0F12] transition hover:bg-[var(--brand-nectar)] disabled:opacity-50"
-          >
-            {isEditing ? 'Update Item' : 'Add to Cart'}
-          </button>
-        </div>
-      </form>
-    </BottomSheet>
+      <div className="flex items-center justify-end gap-2 pt-2">
+        <button
+          type="button"
+          onClick={onClose}
+          className="h-10 rounded-xl px-4 text-sm font-medium text-[var(--text-muted)] transition hover:bg-neutral-100 hover:text-[var(--text-primary)] dark:hover:bg-neutral-800"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={isSaving}
+          className="h-10 rounded-xl bg-[var(--brand-honey)] px-5 text-sm font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)] disabled:opacity-50"
+        >
+          {isEditing ? 'Update Item' : 'Add to Cart'}
+        </button>
+      </div>
+    </form>
   );
 }

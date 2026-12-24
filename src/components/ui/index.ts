@@ -4,6 +4,8 @@ export * from './AnimatedContent';
 export * from './BorderBeam';
 export * from './CurrencyInput';
 export * from './HexStatusBadge';
+export * from './HexCheckbox';
+export * from './HexSwitch';
 export * from './BottomSheet';
 export * from './ConfirmDialog';
 export * from './BSharpLogo';

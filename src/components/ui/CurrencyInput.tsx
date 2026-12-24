@@ -18,8 +18,8 @@ export interface CurrencyInputProps extends ParseCurrencyOptions {
 }
 
 /**
- * Mobile-first EUR currency input (`inputMode="decimal"`, 48px touch height, `tabular-nums`)
- * that converts user strings into integer cents strictly at the UI boundary (ADR-03).
+ * EUR currency input (`inputMode="decimal"`, `tabular-nums`) with soft amber focus ring.
+ * Converts user strings into integer cents strictly at the UI boundary.
  */
 export function CurrencyInput({
   label,
@@ -41,14 +41,14 @@ export function CurrencyInput({
     <div className="w-full">
       <label
         htmlFor={inputId}
-        className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
+        className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
       >
         {label}
       </label>
       <div className="relative flex items-center">
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute left-3.5 font-mono text-sm font-bold text-[var(--text-muted)]"
+          className="pointer-events-none absolute left-3.5 font-mono text-sm font-semibold text-[var(--text-muted)]"
         >
           €
         </span>
@@ -66,10 +66,10 @@ export function CurrencyInput({
             const parsed = parseCurrencyToCents(raw, { allowNegative, allowZero });
             onValueChange(raw, parsed);
           }}
-          className={`h-12 w-full rounded-xl border bg-[var(--bg-primary)] pl-8 pr-3.5 font-mono text-base tabular-nums text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/50 focus:outline-none ${
+          className={`h-11 w-full rounded-xl border bg-white pl-8 pr-3.5 font-mono text-base tabular-nums text-[var(--text-primary)] transition placeholder:text-[var(--text-muted)]/50 focus:outline-none dark:bg-neutral-900 ${
             error
-              ? 'border-[var(--status-critical)] focus:border-[var(--status-critical)]'
-              : 'border-[var(--border-subtle)] focus:border-[var(--brand-honey)]'
+              ? 'border-[var(--status-critical)] focus:border-[var(--status-critical)] focus:ring-2 focus:ring-red-500/25'
+              : 'border-neutral-200 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/30 dark:border-neutral-800'
           }`}
         />
       </div>

@@ -236,6 +236,7 @@ export function ForecastView({
             days={forecast.days}
             safetyBufferCents={wallet.safetyBufferCents}
             lowestBalanceCents={forecast.lowestBalanceCents}
+            lowestBalanceDate={forecast.lowestBalanceDate}
           />
         </div>
 

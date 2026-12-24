@@ -35,6 +35,7 @@ import {
   AnimatedContent,
   BeeEmptyState,
   ConfirmDialog,
+  HexSwitch,
   MoneyDisplay,
 } from '@/components/ui';
 import { RecurringRuleModal } from './RecurringRuleModal';
@@ -216,28 +217,14 @@ export function SettingsView({
                       className="text-sm font-semibold"
                     />
 
-                    {/* Modern Toggle Switch */}
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={rule.active}
-                      aria-label={`${rule.active ? 'Pause' : 'Resume'} ${rule.title}`}
-                      onClick={() =>
-                        void toggleRecurringRuleActive(rule.id, !rule.active)
+                    {/* Hexagonal B# Toggle Switch */}
+                    <HexSwitch
+                      checked={rule.active}
+                      ariaLabel={`${rule.active ? 'Pause' : 'Resume'} ${rule.title}`}
+                      onChange={(nextActive) =>
+                        void toggleRecurringRuleActive(rule.id, nextActive)
                       }
-                      className={`relative inline-flex h-6 w-10 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
-                        rule.active
-                          ? 'bg-[var(--brand-honey)]'
-                          : 'bg-neutral-200 dark:bg-neutral-800'
-                      }`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-xs transition-transform ${
-                          rule.active ? 'translate-x-4.5' : 'translate-x-0.5'
-                        }`}
-                      />
-                    </button>
+                    />
 
                     <div className="flex items-center gap-0.5">
                       <button

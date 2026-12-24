@@ -5,7 +5,7 @@ import {
 } from '@/db';
 import type { ISODateString } from '@/domain/dates';
 import { centsToInputString, parseCurrencyToCents, type Cents } from '@/domain/money';
-import { BottomSheet, CurrencyInput } from '@/components/ui';
+import { BottomSheet, CurrencyInput, HexCheckbox } from '@/components/ui';
 
 export interface ShopCheckoutModalProps {
   isOpen: boolean;
@@ -16,11 +16,20 @@ export interface ShopCheckoutModalProps {
   defaultTitle: string;
 }
 
+const INPUT_CLASS =
+  'h-11 w-full rounded-xl border border-neutral-200 bg-white px-3.5 text-sm text-[var(--text-primary)] transition placeholder:text-[var(--text-muted)]/60 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/30 focus:outline-none dark:border-neutral-800 dark:bg-neutral-900';
+
 export function ShopCheckoutModal(props: ShopCheckoutModalProps) {
-  if (!props.isOpen) {
-    return null;
-  }
-  return <ShopCheckoutForm {...props} />;
+  return (
+    <BottomSheet
+      isOpen={props.isOpen}
+      onClose={props.onClose}
+      title="Finish Shopping Session"
+      subtitle="Conclui o pagamento ou guarda o carrinho como cesto planeado."
+    >
+      {props.isOpen && <ShopCheckoutForm {...props} />}
+    </BottomSheet>
+  );
 }
 
 function ShopCheckoutForm({
@@ -86,122 +95,116 @@ function ShopCheckoutForm({
   };
 
   return (
-    <BottomSheet
-      isOpen={true}
-      onClose={onClose}
-      title="Finish Shopping Session"
-      subtitle="Complete checkout at the register or save this cart as a planned basket (US-08)."
-    >
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <div className="grid grid-cols-2 gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-1">
-          <button
-            type="button"
-            onClick={() => setMode('checkout')}
-            className={`h-11 rounded-lg text-xs font-bold transition ${
-              mode === 'checkout'
-                ? 'bg-[var(--brand-honey)] text-[#0F0F12]'
-                : 'text-[var(--text-muted)]'
-            }`}
-          >
-            Pay & Checkout
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('save-basket')}
-            className={`h-11 rounded-lg text-xs font-bold transition ${
-              mode === 'save-basket'
-                ? 'bg-[var(--brand-honey)] text-[#0F0F12]'
-                : 'text-[var(--text-muted)]'
-            }`}
-          >
-            Save as Plan Only
-          </button>
-        </div>
+    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      <div className="grid grid-cols-2 gap-1 rounded-xl bg-neutral-100 p-1 dark:bg-neutral-900">
+        <button
+          type="button"
+          onClick={() => setMode('checkout')}
+          className={`h-9 rounded-lg text-xs font-semibold transition ${
+            mode === 'checkout'
+              ? 'bg-white text-[var(--text-primary)] shadow-2xs dark:bg-neutral-800'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          Pay & Checkout
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode('save-basket')}
+          className={`h-9 rounded-lg text-xs font-semibold transition ${
+            mode === 'save-basket'
+              ? 'bg-white text-[var(--text-primary)] shadow-2xs dark:bg-neutral-800'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          Save as Plan Only
+        </button>
+      </div>
 
-        <div>
-          <label
-            htmlFor="checkout-title"
-            className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
-          >
-            {mode === 'checkout' ? 'Transaction Description' : 'Planned Basket Name'}
-          </label>
-          <input
-            id="checkout-title"
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="h-12 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 text-sm text-[var(--text-primary)]"
+      <div>
+        <label
+          htmlFor="checkout-title"
+          className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
+        >
+          {mode === 'checkout' ? 'Transaction Description' : 'Planned Basket Name'}
+        </label>
+        <input
+          id="checkout-title"
+          type="text"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          className={INPUT_CLASS}
+        />
+      </div>
+
+      {mode === 'checkout' ? (
+        <>
+          <CurrencyInput
+            label="Final Receipt Total Paid"
+            value={receiptRaw}
+            allowNegative={false}
+            allowZero={false}
+            autoFocus={true}
+            helperText="Ajusta por descontos ou pesagem na caixa."
+            onValueChange={(raw, parsed) => {
+              setReceiptRaw(raw);
+              setReceiptCents(parsed);
+              if (error) setError(null);
+            }}
           />
-        </div>
 
-        {mode === 'checkout' ? (
-          <>
-            <CurrencyInput
-              label="Final Receipt Total Paid"
-              value={receiptRaw}
-              allowNegative={false}
-              allowZero={false}
-              autoFocus={true}
-              helperText="Adjust for loyalty discounts or weigh-scale differences at checkout."
-              onValueChange={(raw, parsed) => {
-                setReceiptRaw(raw);
-                setReceiptCents(parsed);
-                if (error) setError(null);
-              }}
-            />
-
-            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-xs font-semibold text-[var(--text-primary)]">
-              <input
-                type="checkbox"
+          <div className="border-t border-neutral-100 pt-3 dark:border-neutral-800/70">
+            <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-[var(--text-primary)]">
+              <HexCheckbox
                 checked={saveAllToCatalog}
-                onChange={(e) => setSaveAllToCatalog(e.target.checked)}
-                className="h-4 w-4 accent-[var(--brand-honey)]"
+                ariaLabel="Sync all cart item prices & history to Local Catalog"
+                onChange={setSaveAllToCatalog}
               />
               Sync all cart item prices & history to Local Catalog
             </label>
-          </>
-        ) : (
-          <div>
-            <label
-              htmlFor="save-basket-date"
-              className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
-            >
-              Target Shopping Date
-            </label>
-            <input
-              id="save-basket-date"
-              type="date"
-              min={today}
-              value={targetDate}
-              onChange={(e) => setTargetDate(e.target.value)}
-              className="h-12 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 font-mono text-sm tabular-nums text-[var(--text-primary)]"
-            />
           </div>
-        )}
-
-        {error && (
-          <p role="alert" className="text-xs font-medium text-[var(--status-critical)]">
-            {error}
-          </p>
-        )}
-
-        <div className="flex gap-2.5 pt-1">
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-12 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-sm font-semibold text-[var(--text-primary)]"
+        </>
+      ) : (
+        <div>
+          <label
+            htmlFor="save-basket-date"
+            className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
           >
-            Back to Cart
-          </button>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="h-12 flex-1 rounded-xl bg-[var(--brand-honey)] px-4 text-sm font-bold text-[#0F0F12] transition hover:bg-[var(--brand-nectar)] disabled:opacity-50"
-          >
-            {mode === 'checkout' ? 'Confirm Checkout' : 'Save Planned Basket'}
-          </button>
+            Target Shopping Date
+          </label>
+          <input
+            id="save-basket-date"
+            type="date"
+            min={today}
+            value={targetDate}
+            onChange={(e) => setTargetDate(e.target.value)}
+            className={`${INPUT_CLASS} font-mono tabular-nums`}
+          />
         </div>
-      </form>
-    </BottomSheet>
+      )}
+
+      {error && (
+        <p role="alert" className="text-xs font-medium text-[var(--status-critical)]">
+          {error}
+        </p>
+      )}
+
+      <div className="flex items-center justify-end gap-2 pt-2">
+        <button
+          type="button"
+          onClick={onClose}
+          className="h-10 rounded-xl px-4 text-sm font-medium text-[var(--text-muted)] transition hover:bg-neutral-100 hover:text-[var(--text-primary)] dark:hover:bg-neutral-800"
+        >
+          Back to Cart
+        </button>
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className="h-10 rounded-xl bg-[var(--brand-honey)] px-5 text-sm font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)] disabled:opacity-50"
+        >
+          {mode === 'checkout' ? 'Confirm Checkout' : 'Save Planned Basket'}
+        </button>
+      </div>
+    </form>
   );
 }
