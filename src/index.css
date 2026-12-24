@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+:root {
+  --bg-primary: #0f0f12;
+  --bg-surface: #18181d;
+  --bg-elevated: #222229;
+  --border-subtle: #2c2c35;
+  --text-primary: #faf8f5;
+  --text-muted: #a1a1aa;
+  --brand-honey: #f59e0b;
+  --brand-nectar: #fbbf24;
+  --status-safe: #10b981;
+  --status-warning: #f59e0b;
+  --status-critical: #ef4444;
+}
+
+.light {
+  --bg-primary: #fffdf7;
+  --bg-surface: #ffffff;
+  --bg-elevated: #fef7e6;
+  --border-subtle: #e7e2d8;
+  --text-primary: #141417;
+  --text-muted: #57534e;
+  --brand-honey: #f59e0b;
+  --brand-nectar: #fbbf24;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
