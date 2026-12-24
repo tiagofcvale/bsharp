@@ -15,7 +15,7 @@ describe('App Shell & 4-Tab Navigation (Phase 5 & 6)', () => {
     expect(document.documentElement.classList.contains('dark')).toBe(false);
     expect(screen.getByRole('img', { name: 'B# Logo' })).toBeInTheDocument();
     expect(screen.getByText('Saldo atual')).toBeInTheDocument();
-    expect(screen.getByText('Safe-to-Spend')).toBeInTheDocument();
+    expect(screen.getAllByText('Safe-to-Spend').length).toBeGreaterThanOrEqual(1);
 
     // Switch horizon preset from 14d to 30d
     fireEvent.click(screen.getByRole('button', { name: '30 dias' }));
@@ -42,51 +42,25 @@ describe('App Shell & 4-Tab Navigation (Phase 5 & 6)', () => {
     expect(screen.getByText('Backup Portability & Demo Mode')).toBeInTheDocument();
   });
 
-  it('switches tabs via horizontal finger swipe and clamps at first/last tab', () => {
+  it('mounts all 4 tabs side by side in the horizontal carousel and updates active panel on tab switch', () => {
     render(<App />);
-    const main = screen.getByRole('main');
 
-    const swipeHorizontal = (fromX: number, toX: number) => {
-      fireEvent.touchStart(main, {
-        touches: [{ clientX: fromX, clientY: 200 }],
-      });
-      fireEvent.touchMove(main, {
-        touches: [{ clientX: (fromX + toX) / 2, clientY: 202 }],
-      });
-      fireEvent.touchEnd(main, {
-        changedTouches: [{ clientX: toX, clientY: 204 }],
-      });
-    };
+    const track = screen.getByTestId('tab-carousel-track');
+    expect(track).toBeInTheDocument();
 
-    // Swiping right on the first tab (Forecast) stays on Forecast
-    swipeHorizontal(120, 260);
-    expect(screen.getByText('Saldo atual')).toBeInTheDocument();
+    const forecastPanel = document.querySelector('[data-tab-panel="forecast"]');
+    const simulatorPanel = document.querySelector('[data-tab-panel="simulator"]');
+    const catalogPanel = document.querySelector('[data-tab-panel="catalog"]');
+    const settingsPanel = document.querySelector('[data-tab-panel="settings"]');
 
-    // Swipe left -> Simulator
-    swipeHorizontal(260, 120);
-    expect(
-      screen.getByRole('heading', { name: 'Standalone Planned Purchases' }),
-    ).toBeInTheDocument();
+    expect(forecastPanel).toHaveAttribute('aria-hidden', 'false');
+    expect(simulatorPanel).toHaveAttribute('aria-hidden', 'true');
+    expect(catalogPanel).toHaveAttribute('aria-hidden', 'true');
+    expect(settingsPanel).toHaveAttribute('aria-hidden', 'true');
 
-    // Swipe left -> Catalog
-    swipeHorizontal(260, 120);
-    expect(
-      screen.getByRole('heading', { name: 'Personal Price Catalog' }),
-    ).toBeInTheDocument();
-
-    // Swipe left -> Recurring (Settings)
-    swipeHorizontal(260, 120);
-    expect(screen.getByText('Recurring Commitments')).toBeInTheDocument();
-
-    // Swiping left on the last tab stays on Recurring
-    swipeHorizontal(260, 120);
-    expect(screen.getByText('Recurring Commitments')).toBeInTheDocument();
-
-    // Swipe right -> back to Catalog
-    swipeHorizontal(120, 260);
-    expect(
-      screen.getByRole('heading', { name: 'Personal Price Catalog' }),
-    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Catalog' }));
+    expect(forecastPanel).toHaveAttribute('aria-hidden', 'true');
+    expect(catalogPanel).toHaveAttribute('aria-hidden', 'false');
   });
 
   it('allows toggling Reduced Motion in Settings and persists it on the document', () => {

@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import {
+  AnimatePresence,
+  motion,
+  useReducedMotion,
+  type MotionValue,
+} from 'framer-motion';
 import { Moon, ShoppingCart, Sun } from 'lucide-react';
 import type { ShopSession } from '@/domain/models';
 import { calculateShopCartTotalCents } from '@/engine/shopMode';
-import type { SwipeTouchHandlers } from '@/hooks/useSwipeNavigation';
 import type { AppTheme } from '@/hooks/useTheme';
 import { BSharpLogo, MoneyDisplay } from '@/components/ui';
 import { BottomNav, type AppTabId } from './BottomNav';
@@ -16,7 +20,8 @@ export interface AppShellProps {
   shopSession: ShopSession;
   onOpenShopMode?: () => void;
   hasOverduePlans?: boolean;
-  swipeHandlers?: SwipeTouchHandlers;
+  tabProgress?: MotionValue<number>;
+  banner?: ReactNode;
   children: ReactNode;
 }
 
@@ -91,7 +96,8 @@ export function AppShell({
   shopSession,
   onOpenShopMode,
   hasOverduePlans = false,
-  swipeHandlers,
+  tabProgress,
+  banner,
   children,
 }: AppShellProps) {
   const prefersReducedMotion = useReducedMotion();
@@ -111,7 +117,15 @@ export function AppShell({
 
   const handleLogoClick = () => {
     onSelectTab('forecast');
-    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+    const forecastPane = document.querySelector<HTMLElement>(
+      '[data-tab-panel="forecast"]',
+    );
+    if (forecastPane && typeof forecastPane.scrollTo === 'function') {
+      forecastPane.scrollTo({
+        top: 0,
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      });
+    } else if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
       window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
     }
 
@@ -143,9 +157,9 @@ export function AppShell({
     : 0;
 
   return (
-    <div className="flex min-h-svh flex-col bg-[#FFFDF2] pb-24 text-[var(--text-primary)] dark:bg-[#121212]">
-      {/* Clean Sticky Top Header */}
-      <header className="sticky top-0 z-30 border-b border-amber-200/50 bg-[#FFFDF2]/98 dark:border-neutral-800/60 dark:bg-[#121212]/98">
+    <div className="flex h-svh flex-col overflow-hidden bg-[#FFFDF2] text-[var(--text-primary)] dark:bg-[#121212]">
+      {/* Clean Top Header */}
+      <header className="relative z-30 shrink-0 border-b border-amber-200/50 bg-[#FFFDF2]/98 dark:border-neutral-800/60 dark:bg-[#121212]/98">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-2.5">
           <div className="flex items-center gap-2.5">
             {/* Interactive B# Logo with 60° rotation + flying bees Easter egg */}
@@ -246,11 +260,14 @@ export function AppShell({
         )}
       </header>
 
-      {/* Main Content Container */}
-      <main
-        className="mx-auto w-full max-w-2xl flex-1 overflow-x-clip px-4 pt-5"
-        {...swipeHandlers}
-      >
+      {banner && (
+        <div className="mx-auto w-full max-w-2xl shrink-0 px-4 pt-3">
+          {banner}
+        </div>
+      )}
+
+      {/* Main Content Container (Independent-scroll horizontal carousel host) */}
+      <main className="relative min-h-0 flex-1 overflow-hidden">
         {children}
       </main>
 
@@ -259,6 +276,7 @@ export function AppShell({
         activeTab={activeTab}
         onSelectTab={onSelectTab}
         hasSimulatorAttention={isShopActive || hasOverduePlans}
+        progress={tabProgress}
       />
     </div>
   );

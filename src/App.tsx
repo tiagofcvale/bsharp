@@ -1,6 +1,12 @@
-import { useMemo, useState } from 'react';
-import { MotionConfig } from 'framer-motion';
-import { AppShell, OverduePlansBanner, type AppTabId } from '@/components/layout';
+import { useCallback, useMemo, useState } from 'react';
+import { MotionConfig, useMotionValue } from 'framer-motion';
+import {
+  AppShell,
+  OverduePlansBanner,
+  SwipeTabCarousel,
+  type AppTabId,
+  type SwipeTabSlide,
+} from '@/components/layout';
 import { CatalogView } from '@/features/catalog';
 import { ForecastView } from '@/features/forecast';
 import { SettingsView } from '@/features/settings';
@@ -8,7 +14,6 @@ import { ShopModeStartModal, ShopModeView } from '@/features/shop-mode';
 import { SimulatorView } from '@/features/simulator';
 import { useBSharpData } from '@/hooks/useBSharpData';
 import { useReducedMotionPreference } from '@/hooks/useReducedMotionPreference';
-import { useSwipeNavigation } from '@/hooks/useSwipeNavigation';
 import { useTheme } from '@/hooks/useTheme';
 
 const TAB_LIST: readonly AppTabId[] = [
@@ -26,42 +31,27 @@ const TAB_ORDER: Record<AppTabId, number> = {
 };
 
 export function App() {
-  const [tabState, setTabState] = useState<{
-    tab: AppTabId;
-    direction: 1 | -1;
-    hasNavigated: boolean;
-  }>({ tab: 'forecast', direction: 1, hasNavigated: false });
-  const activeTab = tabState.tab;
+  const [activeTab, setActiveTab] = useState<AppTabId>('forecast');
+  const activeIndex = TAB_ORDER[activeTab];
+  const tabProgress = useMotionValue(activeIndex);
   const { reducedMotion, setReducedMotion } = useReducedMotionPreference();
 
-  const handleSelectTab = (nextTab: AppTabId) => {
-    setTabState((prev) => {
-      if (prev.tab === nextTab) return prev;
-      const direction = TAB_ORDER[nextTab] > TAB_ORDER[prev.tab] ? 1 : -1;
-      return { tab: nextTab, direction, hasNavigated: true };
-    });
-    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
-      window.scrollTo({ top: 0 });
+  const handleSelectTab = useCallback((nextTab: AppTabId) => {
+    setActiveTab(nextTab);
+  }, []);
+
+  const handleChangeIndex = useCallback((nextIndex: number) => {
+    const nextTab = TAB_LIST[nextIndex];
+    if (nextTab) {
+      setActiveTab(nextTab);
     }
-  };
+  }, []);
+
   const [isShopViewOpen, setIsShopViewOpen] = useState(false);
   const [shopStartConfig, setShopStartConfig] = useState<{
     open: boolean;
     linkedBasketId?: string;
   }>({ open: false });
-
-  const handleStepTab = (delta: -1 | 1) => {
-    const nextTab = TAB_LIST[TAB_ORDER[activeTab] + delta];
-    if (nextTab) {
-      handleSelectTab(nextTab);
-    }
-  };
-
-  const swipeHandlers = useSwipeNavigation({
-    onSwipeLeft: () => handleStepTab(1),
-    onSwipeRight: () => handleStepTab(-1),
-    enabled: !shopStartConfig.open,
-  });
 
   const { theme, setTheme, toggleTheme } = useTheme();
   const state = useBSharpData();
@@ -78,6 +68,76 @@ export function App() {
     state.catalogItems.length > 0 ||
     state.baskets.length > 0 ||
     state.plannedItems.length > 0;
+
+  const slides: readonly SwipeTabSlide[] = [
+    {
+      id: 'forecast',
+      content: (
+        <ForecastView
+          today={state.today}
+          wallet={state.wallet}
+          transactions={state.transactions}
+          forecast={state.forecast}
+          horizonPreset={state.horizonPreset}
+          customEndDate={state.customEndDate}
+          onSelectHorizonPreset={state.setHorizonPreset}
+          onChangeCustomEndDate={state.setCustomHorizonEndDate}
+          isCleanSlate={!hasExistingData}
+        />
+      ),
+    },
+    {
+      id: 'simulator',
+      content: (
+        <SimulatorView
+          today={state.today}
+          baskets={state.baskets}
+          plannedItems={state.plannedItems}
+          catalogItems={state.catalogItems}
+          forecast={state.forecast}
+          onStartShopMode={(opts) => {
+            if (
+              state.shopSession.status === 'active' &&
+              !opts?.linkedBasketId
+            ) {
+              setIsShopViewOpen(true);
+            } else {
+              setShopStartConfig({
+                open: true,
+                linkedBasketId: opts?.linkedBasketId,
+              });
+            }
+          }}
+        />
+      ),
+    },
+    {
+      id: 'catalog',
+      content: (
+        <CatalogView
+          today={state.today}
+          catalogItems={state.catalogItems}
+          baskets={state.baskets}
+        />
+      ),
+    },
+    {
+      id: 'settings',
+      content: (
+        <SettingsView
+          today={state.today}
+          horizonEndDate={state.horizonEndDate}
+          recurringRules={state.recurringRules}
+          theme={theme}
+          onSetTheme={setTheme}
+          reducedMotion={reducedMotion}
+          onSetReducedMotion={setReducedMotion}
+          storageStatus={state.storageStatus}
+          hasExistingData={hasExistingData}
+        />
+      ),
+    },
+  ];
 
   if (isShopViewOpen && state.shopSession.status === 'active') {
     return (
@@ -99,13 +159,6 @@ export function App() {
     );
   }
 
-  const tabTransitionClass =
-    !tabState.hasNavigated || reducedMotion
-      ? ''
-      : tabState.direction === 1
-        ? 'bsharp-tab-enter-next'
-        : 'bsharp-tab-enter-prev';
-
   return (
     <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
       <AppShell
@@ -116,76 +169,24 @@ export function App() {
         shopSession={state.shopSession}
         onOpenShopMode={() => setIsShopViewOpen(true)}
         hasOverduePlans={state.forecast.overdue.hasOverduePlans}
-        swipeHandlers={swipeHandlers}
+        tabProgress={tabProgress}
+        banner={
+          state.forecast.overdue.hasOverduePlans ? (
+            <OverduePlansBanner
+              today={state.today}
+              overdue={state.forecast.overdue}
+              allPlannedItems={state.plannedItems}
+            />
+          ) : undefined
+        }
       >
-        <OverduePlansBanner
-          today={state.today}
-          overdue={state.forecast.overdue}
-          allPlannedItems={state.plannedItems}
+        <SwipeTabCarousel
+          slides={slides}
+          activeIndex={activeIndex}
+          onChangeIndex={handleChangeIndex}
+          progress={tabProgress}
+          disabled={shopStartConfig.open}
         />
-
-        <div className="relative overflow-x-clip">
-          <div key={activeTab} className={tabTransitionClass}>
-            {activeTab === 'forecast' && (
-              <ForecastView
-                today={state.today}
-                wallet={state.wallet}
-                transactions={state.transactions}
-                forecast={state.forecast}
-                horizonPreset={state.horizonPreset}
-                customEndDate={state.customEndDate}
-                onSelectHorizonPreset={state.setHorizonPreset}
-                onChangeCustomEndDate={state.setCustomHorizonEndDate}
-                isCleanSlate={!hasExistingData}
-              />
-            )}
-
-            {activeTab === 'simulator' && (
-              <SimulatorView
-                today={state.today}
-                baskets={state.baskets}
-                plannedItems={state.plannedItems}
-                catalogItems={state.catalogItems}
-                forecast={state.forecast}
-                onStartShopMode={(opts) => {
-                  if (
-                    state.shopSession.status === 'active' &&
-                    !opts?.linkedBasketId
-                  ) {
-                    setIsShopViewOpen(true);
-                  } else {
-                    setShopStartConfig({
-                      open: true,
-                      linkedBasketId: opts?.linkedBasketId,
-                    });
-                  }
-                }}
-              />
-            )}
-
-            {activeTab === 'catalog' && (
-              <CatalogView
-                today={state.today}
-                catalogItems={state.catalogItems}
-                baskets={state.baskets}
-              />
-            )}
-
-            {activeTab === 'settings' && (
-              <SettingsView
-                today={state.today}
-                horizonEndDate={state.horizonEndDate}
-                recurringRules={state.recurringRules}
-                theme={theme}
-                onSetTheme={setTheme}
-                reducedMotion={reducedMotion}
-                onSetReducedMotion={setReducedMotion}
-                storageStatus={state.storageStatus}
-                hasExistingData={hasExistingData}
-              />
-            )}
-          </div>
-        </div>
       </AppShell>
 
       <ShopModeStartModal

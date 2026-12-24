@@ -201,7 +201,12 @@ export function FlightPathChart({
   const reserveLabel = `Reserva ${formatCompactEuros(safetyBufferCents)}`;
 
   return (
-    <div className="h-52 w-full" aria-label="Daily projected balance chart">
+    <div
+      className="h-52 w-full"
+      aria-label="Daily projected balance chart"
+      data-no-swipe="true"
+      onPointerDown={(event) => event.stopPropagation()}
+    >
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 20, right: 8, left: -14, bottom: 0 }}>
           <defs>

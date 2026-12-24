@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import { motion, useTransform, type MotionValue } from 'framer-motion';
 import { Repeat, ScanBarcode, ShoppingBasket, TrendingUp } from 'lucide-react';
 
 export type AppTabId = 'forecast' | 'simulator' | 'catalog' | 'settings';
@@ -7,6 +8,8 @@ export interface BottomNavProps {
   activeTab: AppTabId;
   onSelectTab: (tab: AppTabId) => void;
   hasSimulatorAttention?: boolean;
+  /** Optional real-time tab progress (0..3) driven by SwipeTabCarousel drag/spring. */
+  progress?: MotionValue<number>;
 }
 
 interface NavTabItem {
@@ -22,10 +25,23 @@ const NAV_TABS: readonly NavTabItem[] = [
   { id: 'settings', label: 'Recurring', Icon: Repeat },
 ];
 
+function SyncedIndicator({ progress }: { progress: MotionValue<number> }) {
+  const x = useTransform(progress, (p) => `${p * 100}%`);
+  return (
+    <motion.div
+      style={{ x }}
+      className="flex w-1/4 justify-center px-6 will-change-transform"
+    >
+      <span className="h-0.5 w-full rounded-full bg-[var(--brand-honey)]" />
+    </motion.div>
+  );
+}
+
 export function BottomNav({
   activeTab,
   onSelectTab,
   hasSimulatorAttention = false,
+  progress,
 }: BottomNavProps) {
   const activeIndex = Math.max(
     0,
@@ -35,20 +51,24 @@ export function BottomNav({
   return (
     <nav
       aria-label="Primary navigation"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-amber-200/50 bg-[#FFFDF2]/98 dark:border-neutral-800/60 dark:bg-[#121212]/98"
+      className="relative z-40 shrink-0 border-t border-amber-200/50 bg-[#FFFDF2]/98 dark:border-neutral-800/60 dark:bg-[#121212]/98"
     >
       <div className="relative mx-auto max-w-2xl px-2">
-        {/* Lightweight GPU-composited sliding amber top indicator */}
+        {/* Real-time sliding amber top indicator */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute top-0 right-2 left-2"
         >
-          <div
-            style={{ transform: `translate3d(${activeIndex * 100}%, 0, 0)` }}
-            className="flex w-1/4 justify-center px-6 transition-transform duration-150 ease-out"
-          >
-            <span className="h-0.5 w-full rounded-full bg-[var(--brand-honey)]" />
-          </div>
+          {progress ? (
+            <SyncedIndicator progress={progress} />
+          ) : (
+            <div
+              style={{ transform: `translate3d(${activeIndex * 100}%, 0, 0)` }}
+              className="flex w-1/4 justify-center px-6 transition-transform duration-150 ease-out"
+            >
+              <span className="h-0.5 w-full rounded-full bg-[var(--brand-honey)]" />
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-4">

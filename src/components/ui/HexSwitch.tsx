@@ -26,6 +26,7 @@ export function HexSwitch({
       aria-checked={checked}
       aria-label={ariaLabel}
       disabled={disabled}
+      onPointerDown={(event) => event.stopPropagation()}
       onClick={() => onChange(!checked)}
       className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 disabled:cursor-not-allowed disabled:opacity-50 ${
         checked ? 'bg-[#F59E0B]' : 'bg-neutral-200 dark:bg-neutral-800'
