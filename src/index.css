@@ -1,14 +1,16 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   color-scheme: light;
-  --bg-primary: #fffdf7;
+  --bg-primary: #ffffff;
   --bg-surface: #ffffff;
-  --bg-elevated: #fef7e6;
-  --border-subtle: #e7e2d8;
-  --text-primary: #141417;
-  --text-muted: #57534e;
+  --bg-elevated: #f5f5f5;
+  --border-subtle: #e5e5e5;
+  --text-primary: #111827;
+  --text-muted: #64748b;
   --brand-honey: #f59e0b;
+  --brand-amber: #ffa500;
   --brand-nectar: #fbbf24;
   --brand-honey-text: #b45309;
   --status-safe: #10b981;
@@ -18,15 +20,114 @@
 
 .dark {
   color-scheme: dark;
-  --bg-primary: #0f0f12;
-  --bg-surface: #18181d;
-  --bg-elevated: #222229;
-  --border-subtle: #2c2c35;
-  --text-primary: #faf8f5;
-  --text-muted: #a1a1aa;
+  --bg-primary: #121212;
+  --bg-surface: #18181b;
+  --bg-elevated: #222226;
+  --border-subtle: #26262a;
+  --text-primary: #f8fafc;
+  --text-muted: #94a3b8;
   --brand-honey: #f59e0b;
+  --brand-amber: #ffa500;
   --brand-nectar: #fbbf24;
   --brand-honey-text: #fbbf24;
+}
+
+@keyframes bee-wing-left {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-18deg);
+  }
+}
+
+@keyframes bee-wing-right {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(18deg);
+  }
+}
+
+@keyframes bee-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+.animate-bee-wing-left {
+  transform-origin: 20px 18px;
+  animation: bee-wing-left 0.35s ease-in-out infinite;
+}
+
+.animate-bee-wing-right {
+  transform-origin: 28px 18px;
+  animation: bee-wing-right 0.35s ease-in-out infinite;
+}
+
+.animate-bee-float {
+  animation: bee-float 1.8s ease-in-out infinite;
+}
+
+@property --border-beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes border-beam-spin {
+  to {
+    --border-beam-angle: 360deg;
+  }
+}
+
+.bsharp-border-beam {
+  background: conic-gradient(
+    from var(--border-beam-angle),
+    transparent 0deg,
+    transparent 245deg,
+    rgba(255, 165, 0, 0.25) 275deg,
+    #ffa500 315deg,
+    #f59e0b 345deg,
+    transparent 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: border-beam-spin var(--beam-duration, 4.5s) linear infinite;
+}
+
+.dark .bsharp-border-beam {
+  background: conic-gradient(
+    from var(--border-beam-angle),
+    transparent 0deg,
+    transparent 240deg,
+    rgba(255, 165, 0, 0.35) 275deg,
+    #ffa500 315deg,
+    #fbbf24 345deg,
+    transparent 360deg
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-bee-wing-left,
+  .animate-bee-wing-right,
+  .animate-bee-float,
+  .bsharp-border-beam {
+    animation: none;
+  }
 }
 
 @layer base {

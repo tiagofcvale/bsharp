@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
   History,
-  Loader2,
   Pencil,
   Plus,
   ScanBarcode,
@@ -15,7 +14,13 @@ import type { Basket, CatalogItem } from '@/domain/models';
 import { computePriceDelta } from '@/domain/money';
 import { lookupProductByBarcode, type ProductLookupResult } from '@/services';
 import { BarcodeScannerModal } from '@/components/scanner/BarcodeScannerModal';
-import { ConfirmDialog, MoneyDisplay } from '@/components/ui';
+import {
+  AnimatedContent,
+  BeeEmptyState,
+  BeeLoader,
+  ConfirmDialog,
+  MoneyDisplay,
+} from '@/components/ui';
 import { AddCatalogToPlanModal } from './AddCatalogToPlanModal';
 import { CatalogItemModal } from './CatalogItemModal';
 import { PriceHistorySheet } from './PriceHistorySheet';
@@ -72,45 +77,10 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
   };
 
   return (
-    <div className="space-y-4">
-      {/* Primary Scanner & Manual Creation Controls */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-xs">
-        <div className="flex flex-wrap gap-2.5">
-          <button
-            type="button"
-            disabled={isLookingUp}
-            onClick={() => setIsScannerOpen(true)}
-            className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--brand-honey)] px-4 text-sm font-bold text-[#0F0F12] transition hover:bg-[var(--brand-nectar)] disabled:opacity-60"
-          >
-            {isLookingUp ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                Looking up barcode…
-              </>
-            ) : (
-              <>
-                <ScanBarcode className="h-5 w-5" aria-hidden="true" />
-                Scan Barcode
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setEditingItem(null);
-              setLookupSeed(null);
-              setIsItemModalOpen(true);
-            }}
-            className="flex h-12 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-xs font-bold text-[var(--text-primary)] transition hover:opacity-90"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Manual Item
-          </button>
-        </div>
-
-        {/* Instant Local Search (US-06) */}
-        <div className="relative mt-3">
+    <div className="space-y-8">
+      {/* Clean Borderless Top Search Bar + Integrated Scan & Add */}
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1">
           <Search
             className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
             aria-hidden="true"
@@ -118,34 +88,76 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
           <input
             type="search"
             aria-label="Search local catalog"
-            placeholder="Search by product name, brand, category, or EAN…"
+            placeholder="Pesquisar produto, marca ou código EAN…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="h-12 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] pr-3.5 pl-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/60 focus:border-[var(--brand-honey)] focus:outline-none"
+            className="h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50 pr-3.5 pl-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--brand-honey)] focus:bg-white focus:outline-none dark:border-neutral-800 dark:bg-neutral-900/60 dark:focus:bg-neutral-900"
           />
         </div>
-      </section>
 
-      {/* Personal Catalog List */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-xs">
+        <button
+          type="button"
+          disabled={isLookingUp}
+          onClick={() => setIsScannerOpen(true)}
+          aria-label="Scan Barcode"
+          title="Scan Barcode"
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--brand-honey)] px-3.5 text-xs font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)] disabled:opacity-60"
+        >
+          {isLookingUp ? (
+            <BeeLoader size="sm" />
+          ) : (
+            <>
+              <ScanBarcode className="h-4.5 w-4.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Scan</span>
+            </>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setEditingItem(null);
+            setLookupSeed(null);
+            setIsItemModalOpen(true);
+          }}
+          aria-label="Add Manual Item"
+          title="Add Manual Item"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-white text-[var(--text-primary)] transition hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+        >
+          <Plus className="h-4.5 w-4.5" aria-hidden="true" />
+        </button>
+      </div>
+
+      {/* Open Borderless Personal Price Catalog */}
+      <section>
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-[var(--text-primary)]">
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
             Personal Price Catalog
           </h2>
-          <span className="text-xs text-[var(--text-muted)]">
-            {filteredItems.length} of {catalogItems.length} items
+          <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+            {filteredItems.length} / {catalogItems.length}
           </span>
         </div>
 
         {filteredItems.length === 0 ? (
-          <p className="mt-3 rounded-xl border border-dashed border-[var(--border-subtle)] p-5 text-center text-xs text-[var(--text-muted)]">
-            {catalogItems.length === 0
-              ? 'Your local catalog is empty. Scan a product barcode or create a manual item (like Butcher, Produce, or Fuel) to start tracking prices.'
-              : 'No catalog items match your search.'}
-          </p>
+          <div className="mt-2">
+            <BeeEmptyState
+              compact
+              title={
+                catalogItems.length === 0
+                  ? 'Catálogo vazio'
+                  : 'Nenhum produto encontrado'
+              }
+              message={
+                catalogItems.length === 0
+                  ? 'Faz scan a um código EAN ou adiciona um produto manualmente para acompanhar preços.'
+                  : 'Tenta pesquisar por outro nome, marca ou código EAN.'
+              }
+            />
+          </div>
         ) : (
-          <ul className="mt-3 divide-y divide-[var(--border-subtle)]">
-            {filteredItems.map((item) => {
+          <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800/60">
+            {filteredItems.map((item, idx) => {
               const historyLen = item.priceHistory.length;
               const delta =
                 historyLen >= 2
@@ -154,75 +166,76 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
                       item.currentPriceCents,
                     )
                   : null;
-
               return (
-                <li key={item.id} className="py-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold text-[var(--text-primary)]">
-                        {item.name}
-                      </p>
-                      <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                <AnimatedContent
+                  key={item.id}
+                  as="li"
+                  delay={Math.min(idx, 8) * 0.025}
+                  className="-mx-2 flex items-center justify-between gap-3 rounded-xl px-2 py-3 transition hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40"
+                >
+                  {/* Left: Product Name + Subtle Meta */}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-[var(--text-primary)]">
+                      {item.name}
+                    </p>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
+                      <span>
                         {[item.brand, item.category].filter(Boolean).join(' · ') ||
-                          'Custom item'}
-                        {item.barcode ? (
-                          <span className="ml-2 font-mono text-[11px] tabular-nums">
-                            EAN {item.barcode}
-                          </span>
-                        ) : null}
-                      </p>
-                    </div>
-
-                    <div className="text-right">
-                      <MoneyDisplay
-                        cents={item.currentPriceCents}
-                        className="text-base font-extrabold"
-                      />
-                      {delta && delta.direction !== 'same' && (
-                        <div className="mt-0.5">
-                          <span
-                            className={`inline-block rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
-                              delta.direction === 'up'
-                                ? 'bg-[#EF4444]/12 text-[#B91C1C] dark:text-[#F87171]'
-                                : 'bg-[#10B981]/12 text-[#047857] dark:text-[#34D399]'
-                            }`}
-                          >
-                            <MoneyDisplay
-                              cents={delta.diffCents}
-                              showPlusSign={true}
-                              tone={delta.direction === 'up' ? 'negative' : 'positive'}
-                            />
-                            {delta.percentChange !== null
-                              ? ` (${delta.percentChange > 0 ? '+' : ''}${delta.percentChange}%)`
-                              : ''}
-                          </span>
-                        </div>
+                          'Custom'}
+                      </span>
+                      {item.barcode && (
+                        <span className="font-mono text-[10px] tabular-nums opacity-70">
+                          {item.barcode}
+                        </span>
                       )}
-                    </div>
-                  </div>
-
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setPlanItem(item)}
-                      className="flex h-10 items-center gap-1.5 rounded-xl bg-[var(--brand-honey)] px-3 text-xs font-bold text-[#0F0F12] transition hover:bg-[var(--brand-nectar)]"
-                    >
-                      <ShoppingBasket className="h-3.5 w-3.5" aria-hidden="true" />
-                      Add to Plan
-                    </button>
-
-                    <div className="flex items-center gap-1">
-                      {item.priceHistory.length > 0 && (
+                      {historyLen > 0 && (
                         <button
                           type="button"
                           onClick={() => setHistoryItem(item)}
                           aria-label={`Price history for ${item.name}`}
-                          className="flex h-10 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                          className="inline-flex items-center gap-0.5 font-mono text-[10px] tabular-nums text-[var(--text-muted)] opacity-75 transition hover:text-[var(--text-primary)] hover:opacity-100"
                         >
-                          <History className="h-3.5 w-3.5" aria-hidden="true" />
-                          {item.priceHistory.length}
+                          <History className="h-3 w-3" aria-hidden="true" />
+                          {historyLen}
                         </button>
                       )}
+                    </div>
+                  </div>
+
+                  {/* Right: Price + Small Variation Badge + Compact Add-to-Plan + Edit/Delete */}
+                  <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex items-center gap-1.5">
+                      {delta &&
+                        delta.direction !== 'same' &&
+                        delta.percentChange !== null && (
+                          <span
+                            className={`inline-block rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
+                              delta.direction === 'up'
+                                ? 'bg-[#EF4444]/10 text-[#B91C1C] dark:text-[#F87171]'
+                                : 'bg-[#10B981]/10 text-[#047857] dark:text-[#34D399]'
+                            }`}
+                          >
+                            {delta.percentChange > 0 ? '+' : ''}
+                            {delta.percentChange}%
+                          </span>
+                        )}
+                      <MoneyDisplay
+                        cents={item.currentPriceCents}
+                        className="text-sm font-bold"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setPlanItem(item)}
+                      aria-label={`Add ${item.name} to plan`}
+                      title="Add to Plan"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-200 bg-white text-[var(--text-muted)] transition hover:border-[var(--brand-honey)]/50 hover:text-[var(--brand-honey-text)] dark:border-neutral-800 dark:bg-neutral-900"
+                    >
+                      <ShoppingBasket className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+
+                    <div className="flex items-center gap-0.5">
                       <button
                         type="button"
                         onClick={() => {
@@ -231,21 +244,21 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
                           setIsItemModalOpen(true);
                         }}
                         aria-label={`Edit ${item.name}`}
-                        className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)]/75 transition hover:bg-neutral-200/60 hover:text-[var(--text-primary)] dark:hover:bg-neutral-800"
                       >
-                        <Pencil className="h-4 w-4" aria-hidden="true" />
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
                         onClick={() => setDeletingItem(item)}
                         aria-label={`Delete ${item.name}`}
-                        className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--status-critical)]"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)]/75 transition hover:bg-neutral-200/60 hover:text-[var(--status-critical)] dark:hover:bg-neutral-800"
                       >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
-                </li>
+                </AnimatedContent>
               );
             })}
           </ul>

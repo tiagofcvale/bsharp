@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
-  Loader2,
   Minus,
   Moon,
   Pencil,
@@ -46,6 +45,8 @@ import type { AppTheme } from '@/hooks/useTheme';
 import { lookupProductByBarcode, type ProductLookupResult } from '@/services';
 import { BarcodeScannerModal } from '@/components/scanner/BarcodeScannerModal';
 import {
+  BeeEmptyState,
+  BeeLoader,
   BottomSheet,
   ConfirmDialog,
   CurrencyInput,
@@ -363,18 +364,11 @@ export function ShopModeView({
         </div>
 
         {session.items.length === 0 ? (
-          <div className="mt-3 rounded-2xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center">
-            <ScanBarcode
-              className="mx-auto h-9 w-9 text-[var(--brand-honey-text)]"
-              aria-hidden="true"
+          <div className="mt-3">
+            <BeeEmptyState
+              title="Cart is ready"
+              message="Tap “Scan Item” below as you pick products off the shelf, or add fresh produce manually."
             />
-            <p className="mt-2 text-sm font-bold text-[var(--text-primary)]">
-              Cart is ready
-            </p>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">
-              Tap &ldquo;Scan Item&rdquo; below as you pick products off the shelf, or add
-              fresh produce manually.
-            </p>
           </div>
         ) : (
           <ul className="mt-3 space-y-2.5">
@@ -481,10 +475,7 @@ export function ShopModeView({
             className="flex h-13 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--brand-honey)] px-4 text-sm font-extrabold text-[#0F0F12] transition hover:bg-[var(--brand-nectar)] disabled:opacity-60"
           >
             {isLookingUp ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                Looking up…
-              </>
+              <BeeLoader size="sm" label="Looking up…" />
             ) : (
               <>
                 <ScanBarcode className="h-5 w-5" aria-hidden="true" />

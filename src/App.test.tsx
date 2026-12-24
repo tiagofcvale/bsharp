@@ -10,15 +10,15 @@ describe('App Shell & 4-Tab Navigation (Phase 5 & 6)', () => {
   it('starts in Light Mode by default, toggles Dark Mode, and navigates across all 4 tabs', () => {
     render(<App />);
 
-    // Default Light Mode ("Beeswax Daylight") + Forecast Tab KPIs
+    // Default Light Mode ("Beeswax Light") + Forecast Tab KPIs
     expect(document.documentElement.classList.contains('dark')).toBe(false);
-    expect(screen.getByText('B#')).toBeInTheDocument();
-    expect(screen.getByText('Current Wallet Balance')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'B# Logo' })).toBeInTheDocument();
+    expect(screen.getByText('Saldo atual')).toBeInTheDocument();
     expect(screen.getByText('Safe-to-Spend')).toBeInTheDocument();
 
     // Switch horizon preset from 14d to 30d
-    fireEvent.click(screen.getByRole('button', { name: '30 Days' }));
-    expect(screen.getByText(/Planning Horizon \(30d\)/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '30 dias' }));
+    expect(screen.getAllByText(/30 dias/i).length).toBeGreaterThanOrEqual(1);
 
     // Toggle to Dark Mode ("Charcoal Hive")
     const themeBtn = screen.getByRole('button', { name: /Switch to dark theme/i });

@@ -33,10 +33,10 @@ describe('ForecastView & SettingsView (Phase 6 — US-01..04, US-09)', () => {
 
     expect(screen.getByText('€645.00')).toBeInTheDocument();
     expect(screen.getByText('Mid-week Groceries')).toBeInTheDocument();
-    expect(screen.getByText('Lowest Balance (Trough)')).toBeInTheDocument();
+    expect(screen.getByText('Mínimo:')).toBeInTheDocument();
 
     // Open Add Transaction modal
-    fireEvent.click(screen.getByRole('button', { name: /Add Transaction/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Transação/i }));
     expect(
       screen.getByRole('dialog', { name: 'Record Actual Transaction' }),
     ).toBeInTheDocument();

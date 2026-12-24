@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -16,7 +17,16 @@ import type {
   WalletSettings,
 } from '@/domain/models';
 import type { ForecastResult } from '@/engine/forecast';
-import { ConfirmDialog, HexStatusBadge, MoneyDisplay } from '@/components/ui';
+import {
+  AnimatedContent,
+  BeeEmptyState,
+  BorderBeam,
+  ConfirmDialog,
+  CountUpMoney,
+  HexStatusBadge,
+  HoneycombPattern,
+  MoneyDisplay,
+} from '@/components/ui';
 import { FlightPathChart } from './FlightPathChart';
 import { TransactionModal } from './TransactionModal';
 import { WalletSettingsModal } from './WalletSettingsModal';
@@ -34,9 +44,9 @@ export interface ForecastViewProps {
 }
 
 const HORIZON_OPTIONS: ReadonlyArray<{ preset: HorizonPreset; label: string }> = [
-  { preset: '7d', label: '7 Days' },
-  { preset: '14d', label: '14 Days' },
-  { preset: '30d', label: '30 Days' },
+  { preset: '7d', label: '7 dias' },
+  { preset: '14d', label: '14 dias' },
+  { preset: '30d', label: '30 dias' },
   { preset: 'custom', label: 'Custom' },
 ];
 
@@ -57,109 +67,157 @@ export function ForecastView({
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
 
   return (
-    <div className="space-y-4">
-      {/* Hero Wallet Card with Subtle Honeycomb Motif */}
-      <section className="relative overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-xs">
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 120 120"
-          className="pointer-events-none absolute -top-6 -right-6 h-36 w-36 text-[var(--brand-honey)] opacity-[0.06]"
-        >
-          <polygon
-            points="60,6 108,33 108,87 60,114 12,87 12,33"
-            fill="currentColor"
-          />
-        </svg>
+    <div className="space-y-8">
+      {/* Single Focal Block: Saldo atual + Safe-to-Spend */}
+      <section className="relative overflow-hidden rounded-2xl border border-neutral-200/80 bg-neutral-50 p-5 dark:border-neutral-800 dark:bg-neutral-900/60">
+        <HoneycombPattern />
 
-        <div className="relative flex flex-wrap items-start justify-between gap-3">
+        <div className="relative flex flex-wrap items-center justify-between gap-4">
           <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Current Wallet Balance
-            </span>
-            <p className="mt-1 text-3xl font-extrabold tracking-tight">
-              <MoneyDisplay cents={wallet.currentBalanceCents} />
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-[var(--text-muted)]">
+                Saldo atual
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsWalletModalOpen(true)}
+                aria-label="Edit Wallet"
+                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-muted)] transition hover:bg-neutral-200/60 hover:text-[var(--text-primary)] dark:hover:bg-neutral-800"
+              >
+                <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
+                Editar
+              </button>
+            </div>
+            <p className="mt-1 text-3xl font-bold tracking-tight">
+              <CountUpMoney cents={wallet.currentBalanceCents} />
             </p>
             <p className="mt-1 text-xs text-[var(--text-muted)]">
-              Hive Reserve (Safety Buffer):{' '}
+              Reserva:{' '}
               <MoneyDisplay
                 cents={wallet.safetyBufferCents}
-                className="font-semibold"
+                className="font-medium text-[var(--text-primary)]"
               />
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsWalletModalOpen(true)}
-            className="flex h-11 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 text-xs font-semibold text-[var(--text-primary)] transition hover:opacity-90"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-            Edit Wallet
-          </button>
+          <div className="flex items-center gap-2">
+            {isCleanSlate && (
+              <button
+                type="button"
+                onClick={() => void loadDemoModeData(today)}
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 text-xs font-medium text-[var(--text-muted)] transition hover:bg-neutral-50 hover:text-[var(--text-primary)] dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                Demo
+              </button>
+            )}
+            <div
+              className={`relative rounded-xl ${
+                transactions.length === 0 ? 'p-[1.5px]' : ''
+              }`}
+            >
+              <BorderBeam
+                active={transactions.length === 0}
+                borderWidth={1.5}
+                duration={3.8}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingTx(null);
+                  setIsTxModalOpen(true);
+                }}
+                className="relative inline-flex h-10 items-center gap-1.5 rounded-[10.5px] bg-[var(--brand-honey)] px-3.5 text-xs font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)]"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Transação
+              </button>
+            </div>
+          </div>
         </div>
 
-        <div className="relative mt-4 flex flex-wrap gap-2.5">
-          <button
-            type="button"
-            onClick={() => {
-              setEditingTx(null);
-              setIsTxModalOpen(true);
-            }}
-            className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--brand-honey)] px-4 text-sm font-bold text-[#0F0F12] transition hover:bg-[var(--brand-nectar)]"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Add Transaction
-          </button>
+        {/* Safe-to-Spend highlight integrated inside the focal block */}
+        <div className="relative mt-5 flex flex-wrap items-end justify-between gap-3 border-t border-neutral-200/70 pt-4 dark:border-neutral-800/70">
+          <div>
+            <div className="flex items-center gap-2.5">
+              <span className="text-xs font-medium text-[var(--text-muted)]">
+                Safe-to-Spend
+              </span>
+              <HexStatusBadge level={forecast.riskLevel} dotOnly />
+            </div>
+            <div className="mt-1 flex items-baseline gap-2.5">
+              <CountUpMoney
+                cents={forecast.safeToSpendCents}
+                tone={
+                  forecast.riskLevel === 'critical'
+                    ? 'negative'
+                    : forecast.riskLevel === 'warning'
+                      ? 'honey'
+                      : 'positive'
+                }
+                className="text-2xl font-bold tracking-tight"
+              />
+              <span className="text-xs text-[var(--text-muted)]">
+                <CountUpMoney
+                  cents={forecast.dailySafeToSpendCents}
+                  tone="muted"
+                  className="font-medium"
+                />{' '}
+                / dia
+              </span>
+            </div>
+          </div>
 
-          {isCleanSlate && (
-            <button
-              type="button"
-              onClick={() => void loadDemoModeData(today)}
-              className="flex h-12 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-xs font-bold text-[var(--brand-honey-text)] transition hover:opacity-90"
-            >
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-              Try Demo Mode
-            </button>
-          )}
+          <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+            {forecast.dayCount} dias
+          </span>
         </div>
       </section>
 
-      {/* Horizon Selector (US-04) */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-            Planning Horizon ({forecast.dayCount}d)
-          </span>
-          <HexStatusBadge level={forecast.riskLevel} />
-        </div>
-
-        <div className="mt-2.5 grid grid-cols-4 gap-1.5">
-          {HORIZON_OPTIONS.map(({ preset, label }) => {
-            const active = horizonPreset === preset;
-            return (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => onSelectHorizonPreset(preset)}
-                className={`h-11 rounded-xl text-xs font-bold transition ${
-                  active
-                    ? 'bg-[var(--brand-honey)] text-[#0F0F12]'
-                    : 'border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
+      {/* Open Borderless Forecast Chart Section */}
+      <section>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="group"
+            aria-label="Horizonte de previsão"
+            className="inline-grid w-full grid-cols-4 rounded-xl bg-neutral-100 p-1 sm:w-auto dark:bg-neutral-900"
+          >
+            {HORIZON_OPTIONS.map(({ preset, label }) => {
+              const active = horizonPreset === preset;
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onSelectHorizonPreset(preset)}
+                  className={`relative h-8 rounded-lg px-3 text-xs font-medium transition-colors ${
+                    active
+                      ? 'font-semibold text-[var(--text-primary)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="horizon-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-lg bg-white shadow-2xs dark:bg-neutral-800"
+                    />
+                  )}
+                  <span className="relative z-10">{label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {horizonPreset === 'custom' && (
           <div className="mt-3 flex items-center gap-2">
             <label
               htmlFor="custom-horizon-end"
-              className="text-xs font-semibold text-[var(--text-muted)]"
+              className="text-xs font-medium text-[var(--text-muted)]"
             >
-              End date:
+              Até:
             </label>
             <input
               id="custom-horizon-end"
@@ -167,68 +225,12 @@ export function ForecastView({
               min={today}
               value={customEndDate}
               onChange={(e) => onChangeCustomEndDate(e.target.value)}
-              className="h-11 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 font-mono text-xs tabular-nums text-[var(--text-primary)]"
+              className="h-9 flex-1 rounded-lg border border-neutral-200 bg-white px-3 font-mono text-xs tabular-nums text-[var(--text-primary)] dark:border-neutral-800 dark:bg-neutral-900"
             />
           </div>
         )}
 
-        {/* 3 Headline Forecast KPIs (US-04) */}
-        <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Ending Balance
-            </span>
-            <p className="mt-1 text-lg font-extrabold">
-              <MoneyDisplay cents={forecast.endingBalanceCents} />
-            </p>
-            <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-              on {forecast.endDate}
-            </p>
-          </div>
-
-          <div
-            className={`rounded-xl border p-3.5 ${
-              forecast.riskLevel === 'critical'
-                ? 'border-[#EF4444]/40 bg-[#EF4444]/10'
-                : forecast.riskLevel === 'warning'
-                  ? 'border-[#F59E0B]/45 bg-[#F59E0B]/10'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
-            }`}
-          >
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Lowest Balance (Trough)
-            </span>
-            <p className="mt-1 text-lg font-extrabold">
-              <MoneyDisplay
-                cents={forecast.lowestBalanceCents}
-                tone={
-                  forecast.riskLevel === 'critical'
-                    ? 'negative'
-                    : forecast.riskLevel === 'warning'
-                      ? 'honey'
-                      : 'default'
-                }
-              />
-            </p>
-            <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-              dip on {forecast.lowestBalanceDate}
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Safe-to-Spend
-            </span>
-            <p className="mt-1 text-lg font-extrabold">
-              <MoneyDisplay cents={forecast.safeToSpendCents} tone="positive" />
-            </p>
-            <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-              <MoneyDisplay cents={forecast.dailySafeToSpendCents} /> / day
-            </p>
-          </div>
-        </div>
-
-        {/* Daily Projected Balance Chart ("The Flight Path") */}
+        {/* Daily Projected Balance Chart */}
         <div className="mt-4">
           <FlightPathChart
             days={forecast.days}
@@ -236,41 +238,74 @@ export function ForecastView({
             lowestBalanceCents={forecast.lowestBalanceCents}
           />
         </div>
+
+        {/* Discreet Minimum & Ending Balance summary line */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-3 text-xs text-[var(--text-muted)] dark:border-neutral-800/60">
+          <div className="flex items-center gap-1.5">
+            <span>Mínimo:</span>
+            <MoneyDisplay
+              cents={forecast.lowestBalanceCents}
+              tone={
+                forecast.riskLevel === 'critical'
+                  ? 'negative'
+                  : forecast.riskLevel === 'warning'
+                    ? 'honey'
+                    : 'default'
+              }
+              className="font-semibold"
+            />
+            <span className="font-mono text-[11px] tabular-nums">
+              ({forecast.lowestBalanceDate})
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span>Final:</span>
+            <MoneyDisplay
+              cents={forecast.endingBalanceCents}
+              className="font-semibold"
+            />
+          </div>
+        </div>
       </section>
 
-      {/* Recent Actual Transactions (US-02) */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-xs">
+      {/* Open Borderless Recent Actual Transactions */}
+      <section>
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-[var(--text-primary)]">
-            Recent Actual Transactions
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+            Transações recentes
           </h2>
-          <span className="text-xs text-[var(--text-muted)]">
-            {transactions.length} total
+          <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+            {transactions.length}
           </span>
         </div>
 
         {transactions.length === 0 ? (
-          <p className="mt-3 rounded-xl border border-dashed border-[var(--border-subtle)] p-4 text-center text-xs text-[var(--text-muted)]">
-            No actual transactions logged yet. Tap &ldquo;Add Transaction&rdquo; above to
-            record an expense or income.
-          </p>
+          <div className="mt-2">
+            <BeeEmptyState
+              compact
+              title="Sem transações registadas"
+              message="Adiciona uma despesa ou receita para começar a acompanhar o teu fluxo de caixa."
+            />
+          </div>
         ) : (
-          <ul className="mt-3 divide-y divide-[var(--border-subtle)]">
-            {transactions.slice(0, 15).map((tx) => {
+          <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800/60">
+            {transactions.slice(0, 15).map((tx, index) => {
               const signedCents =
                 tx.type === 'expense' ? -tx.amountCents : tx.amountCents;
 
               return (
-                <li
+                <AnimatedContent
                   key={tx.id}
-                  className="flex items-center justify-between gap-3 py-2.5"
+                  as="li"
+                  delay={Math.min(index, 8) * 0.025}
+                  className="-mx-2 flex items-center justify-between gap-3 rounded-xl px-2 py-3 transition hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40"
                 >
-                  <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex min-w-0 items-center gap-3">
                     <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
                         signedCents >= 0
-                          ? 'bg-[#10B981]/12 text-[#047857] dark:text-[#34D399]'
-                          : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
+                          ? 'bg-[#10B981]/10 text-[#047857] dark:text-[#34D399]'
+                          : 'bg-neutral-100 text-[var(--text-muted)] dark:bg-neutral-900'
                       }`}
                     >
                       {signedCents >= 0 ? (
@@ -280,7 +315,7 @@ export function ForecastView({
                       )}
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                      <p className="truncate text-sm font-medium text-[var(--text-primary)]">
                         {tx.description}
                       </p>
                       <p className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
@@ -295,31 +330,33 @@ export function ForecastView({
                       cents={signedCents}
                       showPlusSign={true}
                       tone={signedCents > 0 ? 'positive' : 'default'}
-                      className="mr-1 text-sm font-bold"
+                      className="text-sm font-semibold"
                     />
-                    {tx.type !== 'adjustment' && (
+                    <div className="ml-1 flex items-center gap-0.5">
+                      {tx.type !== 'adjustment' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingTx(tx);
+                            setIsTxModalOpen(true);
+                          }}
+                          aria-label={`Edit ${tx.description}`}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)]/75 transition hover:bg-neutral-200/60 hover:text-[var(--text-primary)] dark:hover:bg-neutral-800"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => {
-                          setEditingTx(tx);
-                          setIsTxModalOpen(true);
-                        }}
-                        aria-label={`Edit ${tx.description}`}
-                        className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                        onClick={() => setDeletingTx(tx)}
+                        aria-label={`Delete ${tx.description}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)]/75 transition hover:bg-neutral-200/60 hover:text-[var(--status-critical)] dark:hover:bg-neutral-800"
                       >
-                        <Pencil className="h-4 w-4" aria-hidden="true" />
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setDeletingTx(tx)}
-                      aria-label={`Delete ${tx.description}`}
-                      className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--status-critical)]"
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </button>
+                    </div>
                   </div>
-                </li>
+                </AnimatedContent>
               );
             })}
           </ul>

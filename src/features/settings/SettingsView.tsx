@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { motion } from 'framer-motion';
 import {
   CheckCircle2,
   Download,
@@ -30,7 +31,12 @@ import type { RecurringRule } from '@/domain/models';
 import { formatCents } from '@/domain/money';
 import { expandRecurringRules } from '@/engine/recurrence';
 import type { AppTheme } from '@/hooks/useTheme';
-import { ConfirmDialog, MoneyDisplay } from '@/components/ui';
+import {
+  AnimatedContent,
+  BeeEmptyState,
+  ConfirmDialog,
+  MoneyDisplay,
+} from '@/components/ui';
 import { RecurringRuleModal } from './RecurringRuleModal';
 
 export interface SettingsViewProps {
@@ -123,29 +129,29 @@ export function SettingsView({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-8">
       {statusBanner && (
         <div
           role="status"
-          className={`rounded-xl border px-4 py-3 text-xs font-semibold ${
+          className={`rounded-xl px-4 py-3 text-xs font-medium ${
             statusBanner.tone === 'error'
-              ? 'border-[#EF4444]/40 bg-[#EF4444]/10 text-[#B91C1C] dark:text-[#F87171]'
-              : 'border-[#10B981]/35 bg-[#10B981]/10 text-[#047857] dark:text-[#34D399]'
+              ? 'bg-[#EF4444]/10 text-[#B91C1C] dark:text-[#F87171]'
+              : 'bg-[#10B981]/10 text-[#047857] dark:text-[#34D399]'
           }`}
         >
           {statusBanner.message}
         </div>
       )}
 
-      {/* Recurring Commitments Management (US-03) */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Open Recurring Commitments Section */}
+      <section>
+        <div className="flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-[var(--text-primary)]">
+            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
               Recurring Commitments
             </h2>
-            <p className="text-xs text-[var(--text-muted)]">
-              Fixed bills & regular income projected automatically across your horizon.
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+              Despesas fixas e receitas projetadas automaticamente.
             </p>
           </div>
           <button
@@ -154,236 +160,278 @@ export function SettingsView({
               setEditingRule(null);
               setIsRuleModalOpen(true);
             }}
-            className="flex h-11 items-center gap-1.5 rounded-xl bg-[var(--brand-honey)] px-3.5 text-xs font-bold text-[#0F0F12] transition hover:bg-[var(--brand-nectar)]"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--brand-honey)] px-3 text-xs font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)]"
           >
-            <Plus className="h-4 w-4" aria-hidden="true" />
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             Add Rule
           </button>
         </div>
 
         {recurringRules.length === 0 ? (
-          <p className="mt-3 rounded-xl border border-dashed border-[var(--border-subtle)] p-4 text-center text-xs text-[var(--text-muted)]">
-            No recurring rules yet. Add your salary, rent, or weekly expenses so B#
-            forecasts them automatically.
-          </p>
+          <div className="mt-2">
+            <BeeEmptyState
+              compact
+              title="Sem regras recorrentes"
+              message="Adiciona o teu salário, renda ou despesas fixas para prever automaticamente o saldo."
+            />
+          </div>
         ) : (
-          <ul className="mt-3 divide-y divide-[var(--border-subtle)]">
-            {recurringRules.map((rule) => {
+          <ul className="mt-4 divide-y divide-neutral-100 dark:divide-neutral-800/60">
+            {recurringRules.map((rule, idx) => {
               const scheduleText =
                 rule.frequency === 'monthly'
-                  ? `Monthly · Day ${rule.dayOfMonth ?? 1}`
-                  : `Weekly · ${WEEKDAY_NAMES[rule.dayOfWeek ?? 0]}`;
-
+                  ? `Mensal · Dia ${rule.dayOfMonth ?? 1}`
+                  : `Semanal · ${WEEKDAY_NAMES[rule.dayOfWeek ?? 0]}`;
               return (
-                <li
+                <AnimatedContent
                   key={rule.id}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3"
+                  as="li"
+                  delay={Math.min(idx, 8) * 0.025}
+                  className={`-mx-2 flex items-center justify-between gap-3 rounded-xl px-2 py-3 transition hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40 ${
+                    rule.active ? '' : 'opacity-55'
+                  }`}
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`truncate text-sm font-semibold ${
-                          rule.active
-                            ? 'text-[var(--text-primary)]'
-                            : 'line-through text-[var(--text-muted)]'
-                        }`}
-                      >
-                        {rule.title}
-                      </span>
-                      {!rule.active && (
-                        <span className="rounded-md bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
-                          Paused
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-[var(--text-muted)]">{scheduleText}</p>
+                    <span
+                      className={`block truncate text-sm font-medium ${
+                        rule.active
+                          ? 'text-[var(--text-primary)]'
+                          : 'line-through text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {rule.title}
+                    </span>
+                    <p className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                      {scheduleText}
+                    </p>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-2">
                     <MoneyDisplay
                       cents={
                         rule.type === 'income' ? rule.amountCents : -rule.amountCents
                       }
                       showPlusSign={true}
                       tone={rule.type === 'income' ? 'positive' : 'default'}
-                      className="mr-1 text-sm font-bold"
+                      className="text-sm font-semibold"
                     />
+
+                    {/* Modern Toggle Switch */}
                     <button
                       type="button"
+                      role="switch"
+                      aria-checked={rule.active}
+                      aria-label={`${rule.active ? 'Pause' : 'Resume'} ${rule.title}`}
                       onClick={() =>
                         void toggleRecurringRuleActive(rule.id, !rule.active)
                       }
-                      className="h-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-semibold text-[var(--text-primary)]"
+                      className={`relative inline-flex h-6 w-10 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                        rule.active
+                          ? 'bg-[var(--brand-honey)]'
+                          : 'bg-neutral-200 dark:bg-neutral-800'
+                      }`}
                     >
-                      {rule.active ? 'Pause' : 'Resume'}
+                      <span
+                        aria-hidden="true"
+                        className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-xs transition-transform ${
+                          rule.active ? 'translate-x-4.5' : 'translate-x-0.5'
+                        }`}
+                      />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingRule(rule);
-                        setIsRuleModalOpen(true);
-                      }}
-                      aria-label={`Edit ${rule.title}`}
-                      className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-                    >
-                      <Pencil className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeletingRule(rule)}
-                      aria-label={`Delete ${rule.title}`}
-                      className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--status-critical)]"
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </button>
+
+                    <div className="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingRule(rule);
+                          setIsRuleModalOpen(true);
+                        }}
+                        aria-label={`Edit ${rule.title}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)]/75 transition hover:bg-neutral-200/60 hover:text-[var(--text-primary)] dark:hover:bg-neutral-800"
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingRule(rule)}
+                        aria-label={`Delete ${rule.title}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)]/75 transition hover:bg-neutral-200/60 hover:text-[var(--status-critical)] dark:hover:bg-neutral-800"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
-                </li>
+                </AnimatedContent>
               );
             })}
           </ul>
         )}
+      </section>
 
-        {/* Horizon Occurrences Settlement (US-03 Double-Counting Prevention) */}
-        {horizonOccurrences.length > 0 && (
-          <div className="mt-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-              Occurrences in Active Horizon (up to {horizonEndDate})
+      {/* Open Horizon Occurrences Section */}
+      {horizonOccurrences.length > 0 && (
+        <section>
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              Occurrences in Active Horizon
             </h3>
-            <ul className="mt-2 space-y-2">
-              {horizonOccurrences.map((occ) => (
-                <li
-                  key={`${occ.ruleId}-${occ.date}`}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--bg-surface)] px-3 py-2 text-xs"
-                >
-                  <div>
-                    <span className="font-semibold text-[var(--text-primary)]">
-                      {occ.title}
-                    </span>
-                    <span className="ml-2 font-mono tabular-nums text-[var(--text-muted)]">
-                      {occ.date}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <MoneyDisplay
-                      cents={
-                        occ.type === 'income' ? occ.amountCents : -occ.amountCents
-                      }
-                      showPlusSign={true}
-                      tone={occ.type === 'income' ? 'positive' : 'default'}
-                      className="font-bold"
-                    />
-                    {occ.isSettled ? (
-                      <span className="inline-flex items-center gap-1 rounded-lg bg-[#10B981]/15 px-2.5 py-1 font-semibold text-[#047857] dark:text-[#34D399]">
-                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Settled
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void settleRecurringOccurrence(occ.ruleId, occ.date)
-                        }
-                        className="h-9 rounded-lg bg-[var(--brand-honey)] px-2.5 font-bold text-[#0F0F12] transition hover:bg-[var(--brand-nectar)]"
-                      >
-                        {occ.type === 'income' ? 'Mark Received' : 'Mark Paid'}
-                      </button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+              até {horizonEndDate}
+            </span>
           </div>
-        )}
-      </section>
+          <ul className="mt-2 divide-y divide-neutral-100 dark:divide-neutral-800/60">
+            {horizonOccurrences.map((occ) => (
+              <li
+                key={`${occ.ruleId}-${occ.date}`}
+                className="-mx-2 flex items-center justify-between gap-2 rounded-xl px-2 py-2.5 text-xs transition hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40"
+              >
+                <div className="min-w-0">
+                  <span className="font-medium text-[var(--text-primary)]">
+                    {occ.title}
+                  </span>
+                  <span className="ml-2 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                    {occ.date}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-2.5">
+                  <MoneyDisplay
+                    cents={
+                      occ.type === 'income' ? occ.amountCents : -occ.amountCents
+                    }
+                    showPlusSign={true}
+                    tone={occ.type === 'income' ? 'positive' : 'default'}
+                    className="font-semibold"
+                  />
+                  {occ.isSettled ? (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-[#10B981]/10 px-2 py-1 text-[11px] font-medium text-[#047857] dark:text-[#34D399]">
+                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                      Settled
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void settleRecurringOccurrence(occ.ruleId, occ.date)
+                      }
+                      className="h-7 rounded-lg border border-neutral-200 bg-white px-2.5 text-[11px] font-medium text-[var(--text-primary)] transition hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+                    >
+                      {occ.type === 'income' ? 'Mark Received' : 'Mark Paid'}
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-      {/* Appearance & Storage Durability */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-xs">
-        <h2 className="text-sm font-bold text-[var(--text-primary)]">
-          Appearance & On-Device Storage
+      {/* Open Appearance & On-Device Storage Section */}
+      <section className="border-t border-neutral-100 pt-6 dark:border-neutral-800/60">
+        <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+          Appearance & Storage
         </h2>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => onSetTheme('light')}
-            className={`flex h-12 items-center justify-center gap-2 rounded-xl border text-xs font-bold transition ${
-              theme === 'light'
-                ? 'border-[var(--brand-honey)] bg-[var(--brand-honey)] text-[#0F0F12]'
-                : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'
-            }`}
-          >
-            <Sun className="h-4 w-4" aria-hidden="true" />
-            Beeswax Light (Default)
-          </button>
-          <button
-            type="button"
-            onClick={() => onSetTheme('dark')}
-            className={`flex h-12 items-center justify-center gap-2 rounded-xl border text-xs font-bold transition ${
-              theme === 'dark'
-                ? 'border-[var(--brand-honey)] bg-[var(--brand-honey)] text-[#0F0F12]'
-                : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'
-            }`}
-          >
-            <Moon className="h-4 w-4" aria-hidden="true" />
-            Charcoal Dark
-          </button>
-        </div>
 
-        <div className="mt-3 flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-xs text-[var(--text-muted)]">
-          <ShieldCheck
-            className="h-4 w-4 shrink-0 text-[var(--status-safe)]"
-            aria-hidden="true"
-          />
-          <span>
-            100% Local IndexedDB · Storage durability:{' '}
-            <strong className="text-[var(--text-primary)]">
+        <div className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800/60">
+          <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div>
+              <p className="text-xs font-medium text-[var(--text-primary)]">Tema</p>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Beeswax Light ou Charcoal Dark
+              </p>
+            </div>
+            <div className="inline-grid grid-cols-2 rounded-xl bg-neutral-100 p-1 dark:bg-neutral-900">
+              <button
+                type="button"
+                aria-pressed={theme === 'light'}
+                onClick={() => onSetTheme('light')}
+                className={`relative inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors ${
+                  theme === 'light'
+                    ? 'font-semibold text-[var(--text-primary)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {theme === 'light' && (
+                  <motion.span
+                    layoutId="theme-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-lg bg-white shadow-2xs dark:bg-neutral-800"
+                  />
+                )}
+                <Sun className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
+                <span className="relative z-10">Light</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={theme === 'dark'}
+                onClick={() => onSetTheme('dark')}
+                className={`relative inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors ${
+                  theme === 'dark'
+                    ? 'font-semibold text-[var(--text-primary)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {theme === 'dark' && (
+                  <motion.span
+                    layoutId="theme-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-lg bg-white shadow-2xs dark:bg-neutral-800"
+                  />
+                )}
+                <Moon className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
+                <span className="relative z-10">Dark</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 py-3 text-xs">
+            <div className="flex items-center gap-2 text-[var(--text-muted)]">
+              <ShieldCheck
+                className="h-4 w-4 shrink-0 text-[var(--status-safe)]"
+                aria-hidden="true"
+              />
+              <span>IndexedDB local</span>
+            </div>
+            <span className="font-medium text-[var(--text-primary)]">
               {storageStatus === 'persisted'
-                ? 'Protected (Persistent)'
+                ? 'Persistent'
                 : storageStatus === 'not-persisted'
-                  ? 'Standard Browser Storage'
+                  ? 'Standard'
                   : 'Browser Managed'}
-            </strong>
-          </span>
+            </span>
+          </div>
         </div>
       </section>
 
-      {/* Local .json Backup & Portfolio Demo Mode (ADR-04, US-09) */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-xs">
-        <h2 className="text-sm font-bold text-[var(--text-primary)]">
+      {/* Open Backups & Demo Mode Section */}
+      <section className="border-t border-neutral-100 pt-6 dark:border-neutral-800/60">
+        <h2 className="text-sm font-semibold text-[var(--text-primary)]">
           Backup Portability & Demo Mode
         </h2>
         <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-          Export or restore versioned .json snapshots, or load sample data to explore B#.
+          Exporta ou restaura cópias .json dos teus dados locais.
         </p>
 
-        <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div className="mt-4 flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => void handleExportBackup()}
-            className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[var(--brand-honey)] px-4 text-xs font-bold text-[#0F0F12] transition hover:bg-[var(--brand-nectar)]"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3.5 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
           >
-            <Download className="h-4 w-4" aria-hidden="true" />
+            <Download className="h-3.5 w-3.5 text-[var(--brand-honey-text)]" aria-hidden="true" />
             Export .json Backup
           </button>
 
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="flex h-12 items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-xs font-bold text-[var(--text-primary)] transition hover:opacity-90"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3.5 text-xs font-medium text-[var(--text-primary)] transition hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
           >
-            <Upload className="h-4 w-4" aria-hidden="true" />
+            <Upload className="h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" />
             Import .json Backup
           </button>
 
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json,.json"
-            onChange={(e) => void handleImportFileChange(e)}
-            className="hidden"
-          />
-        </div>
-
-        <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <button
             type="button"
             onClick={() => {
@@ -398,18 +446,39 @@ export function SettingsView({
                 );
               }
             }}
-            className="flex h-12 items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-xs font-bold text-[var(--brand-honey-text)] transition hover:opacity-90"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3.5 text-xs font-medium text-[var(--text-muted)] transition hover:bg-neutral-50 hover:text-[var(--text-primary)] dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
           >
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             Load Demo Mode
           </button>
 
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={(e) => void handleImportFileChange(e)}
+            className="hidden"
+          />
+        </div>
+      </section>
+
+      {/* Open Discreet Danger Zone */}
+      <section className="border-t border-neutral-100 pt-6 dark:border-neutral-800/60">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+              Limpar dados locais
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+              Remove permanentemente todos os registos guardados neste dispositivo.
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => setConfirmResetOpen(true)}
-            className="flex h-12 items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-xs font-bold text-[var(--status-critical)] transition hover:opacity-90"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#EF4444]/35 px-3.5 text-xs font-semibold text-[var(--status-critical)] transition hover:bg-[#EF4444]/8"
           >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Reset All Local Data
           </button>
         </div>

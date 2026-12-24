@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  CheckCircle2,
+  Check,
   FolderPlus,
   Pencil,
   Plus,
@@ -20,7 +20,15 @@ import {
   calculateBasketSubtotalCents,
   type ForecastResult,
 } from '@/engine/forecast';
-import { ConfirmDialog, HexStatusBadge, MoneyDisplay } from '@/components/ui';
+import {
+  AnimatedContent,
+  BeeEmptyState,
+  ConfirmDialog,
+  CountUpMoney,
+  HexStatusBadge,
+  HoneycombPattern,
+  MoneyDisplay,
+} from '@/components/ui';
 import { BasketModal } from './BasketModal';
 import { PlannedItemModal } from './PlannedItemModal';
 import {
@@ -64,39 +72,86 @@ export function SimulatorView({
   const standaloneItems = useMemo(
     () =>
       plannedItems
-        .filter((it) => it.basketId === undefined && it.status === 'planned')
-        .sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate)),
+        .filter(
+          (it) =>
+            it.basketId === undefined &&
+            (it.status === 'planned' || it.status === 'purchased'),
+        )
+        .sort((a, b) => {
+          if (a.status !== b.status) {
+            return a.status === 'planned' ? -1 : 1;
+          }
+          return a.scheduledDate.localeCompare(b.scheduledDate);
+        }),
     [plannedItems],
   );
 
   return (
-    <div className="space-y-4">
-      {/* Live What-If Impact HUD */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-            Live &ldquo;What-If&rdquo; Impact ({forecast.dayCount}d Horizon)
-          </span>
-          <HexStatusBadge level={forecast.riskLevel} />
+    <div className="space-y-8">
+      {/* Single Focal Block: Compact Live What-If Impact Bar */}
+      <section className="relative overflow-hidden rounded-2xl border border-neutral-200/80 bg-neutral-50 px-4 py-4 dark:border-neutral-800 dark:bg-neutral-900/60">
+        <HoneycombPattern />
+        <div className="relative flex items-center justify-between gap-2 border-b border-neutral-200/70 pb-3 dark:border-neutral-800/70">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-[var(--text-muted)]">
+              Impacto ({forecast.dayCount} dias)
+            </span>
+            <HexStatusBadge level={forecast.riskLevel} dotOnly compact />
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setEditingItem(null);
+                setDefaultBasketId(undefined);
+                setIsItemModalOpen(true);
+              }}
+              className="inline-flex h-8 items-center gap-1 rounded-lg bg-[var(--brand-honey)] px-2.5 text-xs font-semibold text-[#111111] transition hover:bg-[var(--brand-nectar)]"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Planned Item
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsBasketModalOpen(true)}
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 text-xs font-medium text-[var(--text-primary)] transition hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+            >
+              <FolderPlus className="h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+              <span className="hidden sm:inline">New Basket</span>
+              <span className="sm:hidden">Basket</span>
+            </button>
+            {onStartShopMode && (
+              <button
+                type="button"
+                onClick={() => onStartShopMode()}
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 text-xs font-medium text-[var(--text-primary)] transition hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+              >
+                <ShoppingCart className="h-3.5 w-3.5 text-[var(--brand-honey-text)]" aria-hidden="true" />
+                <span className="hidden sm:inline">Shop Mode</span>
+                <span className="sm:hidden">Shop</span>
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
-            <span className="block text-[10px] font-semibold uppercase text-[var(--text-muted)]">
-              Active Simulated
+        {/* 3 Essential Numbers in a clean horizontal bar */}
+        <div className="relative mt-3 grid grid-cols-3 divide-x divide-neutral-200/70 dark:divide-neutral-800/70">
+          <div className="pr-3">
+            <span className="block text-[11px] font-medium text-[var(--text-muted)]">
+              Simulado
             </span>
-            <MoneyDisplay
+            <CountUpMoney
               cents={forecast.activeSimulatedTotalCents}
               tone="honey"
-              className="mt-0.5 block text-sm font-extrabold"
+              className="mt-0.5 block text-sm font-bold sm:text-base"
             />
           </div>
 
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
-            <span className="block text-[10px] font-semibold uppercase text-[var(--text-muted)]">
-              Lowest (Trough)
+          <div className="px-3">
+            <span className="block text-[11px] font-medium text-[var(--text-muted)]">
+              Mínimo
             </span>
-            <MoneyDisplay
+            <CountUpMoney
               cents={forecast.lowestBalanceCents}
               tone={
                 forecast.riskLevel === 'critical'
@@ -105,61 +160,25 @@ export function SimulatorView({
                     ? 'honey'
                     : 'default'
               }
-              className="mt-0.5 block text-sm font-extrabold"
+              className="mt-0.5 block text-sm font-bold sm:text-base"
             />
           </div>
 
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
-            <span className="block text-[10px] font-semibold uppercase text-[var(--text-muted)]">
+          <div className="pl-3">
+            <span className="block text-[11px] font-medium text-[var(--text-muted)]">
               Safe-to-Spend
             </span>
-            <MoneyDisplay
+            <CountUpMoney
               cents={forecast.safeToSpendCents}
               tone="positive"
-              className="mt-0.5 block text-sm font-extrabold"
+              className="mt-0.5 block text-sm font-bold sm:text-base"
             />
           </div>
-        </div>
-
-        {/* Action Controls */}
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setEditingItem(null);
-              setDefaultBasketId(undefined);
-              setIsItemModalOpen(true);
-            }}
-            className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--brand-honey)] px-3.5 text-xs font-bold text-[#0F0F12] transition hover:bg-[var(--brand-nectar)]"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Planned Item
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIsBasketModalOpen(true)}
-            className="flex h-12 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 text-xs font-bold text-[var(--text-primary)] transition hover:opacity-90"
-          >
-            <FolderPlus className="h-4 w-4" aria-hidden="true" />
-            New Basket
-          </button>
-
-          {onStartShopMode && (
-            <button
-              type="button"
-              onClick={() => onStartShopMode()}
-              className="flex h-12 items-center justify-center gap-1.5 rounded-xl border border-[var(--brand-honey)]/50 bg-[var(--bg-elevated)] px-3.5 text-xs font-bold text-[var(--brand-honey-text)] transition hover:opacity-90"
-            >
-              <ShoppingCart className="h-4 w-4" aria-hidden="true" />
-              Shop Mode
-            </button>
-          )}
         </div>
       </section>
 
-      {/* Planned Baskets (US-07) */}
-      {plannedBaskets.map((basket) => {
+      {/* Open Borderless Planned Baskets */}
+      {plannedBaskets.map((basket, basketIdx) => {
         const itemsInBasket = plannedItems.filter(
           (it) => it.basketId === basket.id && it.status === 'planned',
         );
@@ -170,75 +189,78 @@ export function SimulatorView({
         );
 
         return (
-          <section
+          <AnimatedContent
             key={basket.id}
-            className={`rounded-2xl border bg-[var(--bg-surface)] p-4 shadow-xs transition ${
-              basket.active
-                ? 'border-[var(--border-subtle)]'
-                : 'border-dashed border-[var(--border-subtle)] opacity-70'
-            }`}
+            as="section"
+            delay={Math.min(basketIdx, 4) * 0.03}
+            className={`transition ${basket.active ? '' : 'opacity-60'}`}
           >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-sm font-bold text-[var(--text-primary)]">
-                    {basket.name}
-                  </h2>
-                  {!basket.active && (
-                    <span className="rounded-md bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
-                      Ignored
-                    </span>
-                  )}
-                </div>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                  {basket.name}
+                </h2>
                 <p className="mt-0.5 font-mono text-xs tabular-nums text-[var(--text-muted)]">
-                  Target: {basket.targetDate} · Active subtotal:{' '}
+                  {basket.targetDate} ·{' '}
                   <MoneyDisplay
                     cents={basket.active ? activeSubtotal : 0}
-                    className="font-bold"
+                    className="font-semibold text-[var(--text-primary)]"
                   />
                 </p>
               </div>
 
-              {/* Basket What-If Switch */}
-              <div className="flex items-center gap-1.5">
+              {/* Modern Toggle Switch + Subtle Delete */}
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   role="switch"
                   aria-checked={basket.active}
                   aria-label={`Include ${basket.name} in forecast`}
                   onClick={() => void toggleBasketActive(basket.id, !basket.active)}
-                  className={`h-9 rounded-xl px-3 text-xs font-bold transition ${
+                  className={`relative inline-flex h-6 w-10 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
                     basket.active
-                      ? 'bg-[var(--brand-honey)] text-[#0F0F12]'
-                      : 'border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'
+                      ? 'bg-[var(--brand-honey)]'
+                      : 'bg-neutral-200 dark:bg-neutral-800'
                   }`}
                 >
-                  {basket.active ? 'Included' : 'Ignored'}
+                  <span
+                    aria-hidden="true"
+                    className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-xs transition-transform ${
+                      basket.active ? 'translate-x-4.5' : 'translate-x-0.5'
+                    }`}
+                  />
                 </button>
                 <button
                   type="button"
                   onClick={() => setDeletingBasket(basket)}
                   aria-label={`Delete basket ${basket.name}`}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--status-critical)]"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)]/75 transition hover:bg-neutral-100 hover:text-[var(--status-critical)] dark:hover:bg-neutral-900"
                 >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
             </div>
 
             {itemsInBasket.length === 0 ? (
-              <p className="mt-3 rounded-xl border border-dashed border-[var(--border-subtle)] p-3 text-center text-xs text-[var(--text-muted)]">
-                Basket is empty. Tap &ldquo;+ Add Item&rdquo; below.
-              </p>
+              <div className="mt-2">
+                <BeeEmptyState
+                  compact
+                  message="Cesto vazio. Adiciona um item abaixo para simular o custo."
+                />
+              </div>
             ) : (
-              <ul className="mt-3 divide-y divide-[var(--border-subtle)]">
-                {itemsInBasket.map((item) => {
+              <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800/60">
+                {itemsInBasket.map((item, idx) => {
                   const lineTotal = multiplyCents(item.unitPriceCents, item.quantity);
 
                   return (
-                    <li
+                    <AnimatedContent
                       key={item.id}
-                      className="flex items-center justify-between gap-2 py-2.5"
+                      as="li"
+                      delay={Math.min(idx, 8) * 0.02}
+                      className={`-mx-2 flex items-center justify-between gap-2 rounded-xl px-2 py-2.5 transition hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40 ${
+                        item.active ? '' : 'opacity-55'
+                      }`}
                     >
                       <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
                         <input
@@ -248,11 +270,11 @@ export function SimulatorView({
                           onChange={(e) =>
                             void togglePlannedItemActive(item.id, e.target.checked)
                           }
-                          className="h-4 w-4 shrink-0 accent-[var(--brand-honey)]"
+                          className="h-4 w-4 shrink-0 rounded accent-[var(--brand-honey)]"
                         />
                         <span className="min-w-0">
                           <span
-                            className={`block truncate text-xs font-semibold ${
+                            className={`block truncate text-sm font-medium ${
                               item.active
                                 ? 'text-[var(--text-primary)]'
                                 : 'line-through text-[var(--text-muted)]'
@@ -270,121 +292,138 @@ export function SimulatorView({
                         <MoneyDisplay
                           cents={lineTotal}
                           tone={item.active ? 'default' : 'muted'}
-                          className="mr-1 text-xs font-bold"
+                          className="text-xs font-semibold"
                         />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingItem(item);
-                            setIsItemModalOpen(true);
-                          }}
-                          aria-label={`Edit ${item.name}`}
-                          className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-                        >
-                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void deletePlannedItem(item.id)}
-                          aria-label={`Remove ${item.name}`}
-                          className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--status-critical)]"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
+                        <div className="ml-1 flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingItem(item);
+                              setIsItemModalOpen(true);
+                            }}
+                            aria-label={`Edit ${item.name}`}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)]/75 transition hover:bg-neutral-200/60 hover:text-[var(--text-primary)] dark:hover:bg-neutral-800"
+                          >
+                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void deletePlannedItem(item.id)}
+                            aria-label={`Remove ${item.name}`}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)]/75 transition hover:bg-neutral-200/60 hover:text-[var(--status-critical)] dark:hover:bg-neutral-800"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
                       </div>
-                    </li>
+                    </AnimatedContent>
                   );
                 })}
               </ul>
             )}
 
-            <div className="mt-3 flex flex-wrap gap-2 border-t border-[var(--border-subtle)] pt-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingItem(null);
-                  setDefaultBasketId(basket.id);
-                  setIsItemModalOpen(true);
-                }}
-                className="flex h-10 items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-bold text-[var(--text-primary)]"
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                Add Item
-              </button>
+            {/* Clean Footer: Primary "Shop This Basket" + subtle secondary actions */}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-3 dark:border-neutral-800/60">
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingItem(null);
+                    setDefaultBasketId(basket.id);
+                    setIsItemModalOpen(true);
+                  }}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-[var(--text-muted)] transition hover:bg-neutral-100 hover:text-[var(--text-primary)] dark:hover:bg-neutral-900"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Add Item
+                </button>
+
+                {activeSubtotal > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setReconcileTarget({
+                        kind: 'basket',
+                        id: basket.id,
+                        name: basket.name,
+                        estimatedCents: activeSubtotal,
+                      })
+                    }
+                    className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-[var(--text-muted)] transition hover:bg-neutral-100 hover:text-[var(--status-safe)] dark:hover:bg-neutral-900"
+                  >
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    Mark Purchased
+                  </button>
+                )}
+              </div>
 
               {onStartShopMode && (
                 <button
                   type="button"
                   onClick={() => onStartShopMode({ linkedBasketId: basket.id })}
-                  className="flex h-10 items-center gap-1.5 rounded-xl bg-[var(--brand-honey)] px-3 text-xs font-bold text-[#0F0F12] transition hover:bg-[var(--brand-nectar)]"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--brand-honey)] px-3.5 text-xs font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)]"
                 >
                   <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />
                   Shop This Basket
                 </button>
               )}
-
-              {activeSubtotal > 0 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setReconcileTarget({
-                      kind: 'basket',
-                      id: basket.id,
-                      name: basket.name,
-                      estimatedCents: activeSubtotal,
-                    })
-                  }
-                  className="flex h-10 items-center gap-1.5 rounded-xl border border-[#10B981]/35 bg-[#10B981]/10 px-3 text-xs font-bold text-[#047857] dark:text-[#34D399]"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Mark Purchased
-                </button>
-              )}
             </div>
-          </section>
+          </AnimatedContent>
         );
       })}
 
-      {/* Standalone Planned Purchases */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-xs">
-        <h2 className="text-sm font-bold text-[var(--text-primary)]">
-          Standalone Planned Purchases
-        </h2>
-        <p className="text-xs text-[var(--text-muted)]">
-          Test one-off expenses (&ldquo;What if I buy this today vs. next month?&rdquo;).
-        </p>
+      {/* Open Borderless Standalone Planned Purchases */}
+      <section>
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+            Standalone Planned Purchases
+          </h2>
+          <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+            {standaloneItems.length}
+          </span>
+        </div>
 
         {standaloneItems.length === 0 ? (
-          <p className="mt-3 rounded-xl border border-dashed border-[var(--border-subtle)] p-4 text-center text-xs text-[var(--text-muted)]">
-            No standalone planned purchases. Create a basket or add an individual
-            planned item above.
-          </p>
+          <div className="mt-2">
+            <BeeEmptyState
+              compact
+              title="Sem compras planeadas"
+              message="Cria um cesto ou adiciona um item para testar o impacto antes de comprar."
+            />
+          </div>
         ) : (
-          <ul className="mt-3 divide-y divide-[var(--border-subtle)]">
-            {standaloneItems.map((item) => {
+          <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800/60">
+            {standaloneItems.map((item, idx) => {
               const total = multiplyCents(item.unitPriceCents, item.quantity);
+              const isPurchased = item.status === 'purchased';
+              const isMuted = isPurchased || !item.active;
 
               return (
-                <li
+                <AnimatedContent
                   key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-2 py-3"
+                  as="li"
+                  delay={Math.min(idx, 8) * 0.025}
+                  className={`-mx-2 flex items-center justify-between gap-2 rounded-xl px-2 py-3 transition hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40 ${
+                    isMuted ? 'opacity-50' : ''
+                  }`}
                 >
                   <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
                     <input
                       type="checkbox"
-                      checked={item.active}
+                      checked={item.active && !isPurchased}
+                      disabled={isPurchased}
                       aria-label={`Toggle ${item.name}`}
                       onChange={(e) =>
                         void togglePlannedItemActive(item.id, e.target.checked)
                       }
-                      className="h-4 w-4 shrink-0 accent-[var(--brand-honey)]"
+                      className="h-4 w-4 shrink-0 rounded accent-[var(--brand-honey)]"
                     />
                     <span className="min-w-0">
                       <span
-                        className={`block truncate text-sm font-semibold ${
-                          item.active
-                            ? 'text-[var(--text-primary)]'
-                            : 'line-through text-[var(--text-muted)]'
+                        className={`block truncate text-sm font-medium ${
+                          isMuted
+                            ? 'line-through text-[var(--text-muted)]'
+                            : 'text-[var(--text-primary)]'
                         }`}
                       >
                         {item.name}
@@ -392,55 +431,60 @@ export function SimulatorView({
                       <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
                         {item.scheduledDate} · {item.quantity} ×{' '}
                         <MoneyDisplay cents={item.unitPriceCents} />
+                        {isPurchased ? ' · Comprado' : ''}
                       </span>
                     </span>
                   </label>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1">
                     <MoneyDisplay
                       cents={total}
-                      tone={item.active ? 'default' : 'muted'}
-                      className="mr-1 text-sm font-bold"
+                      tone={isMuted ? 'muted' : 'default'}
+                      className={`text-sm font-semibold ${isMuted ? 'line-through' : ''}`}
                     />
-                    {total > 0 && (
+                    <div className="ml-1 flex items-center gap-0.5">
+                      {!isPurchased && total > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReconcileTarget({
+                              kind: 'item',
+                              id: item.id,
+                              name: item.name,
+                              estimatedCents: total,
+                            })
+                          }
+                          aria-label={`Mark ${item.name} purchased`}
+                          title="Mark Purchased"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)]/75 transition hover:bg-neutral-200/60 hover:text-[var(--status-safe)] dark:hover:bg-neutral-800"
+                        >
+                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                      {!isPurchased && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingItem(item);
+                            setIsItemModalOpen(true);
+                          }}
+                          aria-label={`Edit ${item.name}`}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)]/75 transition hover:bg-neutral-200/60 hover:text-[var(--text-primary)] dark:hover:bg-neutral-800"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() =>
-                          setReconcileTarget({
-                            kind: 'item',
-                            id: item.id,
-                            name: item.name,
-                            estimatedCents: total,
-                          })
-                        }
-                        aria-label={`Mark ${item.name} purchased`}
-                        className="flex h-9 items-center gap-1 rounded-lg border border-[#10B981]/35 bg-[#10B981]/10 px-2.5 text-xs font-bold text-[#047857] dark:text-[#34D399]"
+                        onClick={() => void deletePlannedItem(item.id)}
+                        aria-label={`Delete ${item.name}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)]/75 transition hover:bg-neutral-200/60 hover:text-[var(--status-critical)] dark:hover:bg-neutral-800"
                       >
-                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Bought
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingItem(item);
-                        setIsItemModalOpen(true);
-                      }}
-                      aria-label={`Edit ${item.name}`}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-                    >
-                      <Pencil className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void deletePlannedItem(item.id)}
-                      aria-label={`Delete ${item.name}`}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--status-critical)]"
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </button>
+                    </div>
                   </div>
-                </li>
+                </AnimatedContent>
               );
             })}
           </ul>

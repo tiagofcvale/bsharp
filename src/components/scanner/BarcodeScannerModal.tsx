@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { AlertCircle, Camera, Keyboard, ScanBarcode, X } from 'lucide-react';
+import { AlertCircle, Search, X } from 'lucide-react';
 import {
   createRetailBarcodeReader,
   isValidRetailBarcode,
   normalizeBarcode,
   type BarcodeReaderInstance,
 } from '@/services';
+import { BeeLoader, BorderBeam } from '@/components/ui';
 
 export interface BarcodeScannerModalProps {
   isOpen: boolean;
@@ -29,7 +30,7 @@ function BarcodeScannerDialog({
   onClose,
   onDetected,
   title = 'Scan Product Barcode',
-  subtitle = 'Point your camera at an EAN-13 or EAN-8 barcode, or enter it below.',
+  subtitle = 'Aponta a câmara para o código EAN ou escreve abaixo.',
   createReader = createRetailBarcodeReader,
 }: BarcodeScannerModalProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -165,7 +166,7 @@ function BarcodeScannerDialog({
     event.preventDefault();
     const normalized = normalizeBarcode(manualCode);
     if (!isValidRetailBarcode(normalized)) {
-      setManualError('Enter a valid 8 to 14-digit barcode (e.g., EAN-13 or EAN-8).');
+      setManualError('Enter a valid 8 to 14-digit barcode.');
       return;
     }
     setManualError(null);
@@ -177,31 +178,37 @@ function BarcodeScannerDialog({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
     >
-      <div className="w-full max-w-md rounded-t-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-2xl sm:rounded-3xl">
+      <div className="w-full max-w-md rounded-t-3xl border border-neutral-800 bg-[#121215] p-5 text-neutral-100 shadow-2xl sm:rounded-3xl">
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-honey)] text-[#0F0F12]">
-              <ScanBarcode className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-[var(--text-primary)]">{title}</h2>
-              <p className="text-xs text-[var(--text-muted)]">{subtitle}</p>
-            </div>
+          <div>
+            <h2 className="text-base font-semibold text-white">{title}</h2>
+            <p className="mt-0.5 text-xs text-neutral-400">{subtitle}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close scanner"
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:opacity-90"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-neutral-400 transition hover:bg-neutral-800 hover:text-white"
           >
-            <X className="h-5 w-5" aria-hidden="true" />
+            <X className="h-4.5 w-4.5" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Camera Viewfinder */}
-        <div className="relative mt-4 aspect-video w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[#0F0F12]">
+        {/* Focused Dark Camera Viewfinder with Stylized Amber Corners & BorderBeam */}
+        <div className="relative mt-4 aspect-video w-full overflow-hidden rounded-2xl bg-[#09090B] ring-1 ring-neutral-800">
+          <BorderBeam
+            active={cameraState === 'scanning'}
+            borderWidth={1.5}
+            duration={4}
+            className="z-10"
+          />
           <video
             ref={videoRef}
             playsInline
@@ -213,39 +220,43 @@ function BarcodeScannerDialog({
 
           {cameraState === 'scanning' && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-              <div className="relative h-28 w-64 rounded-xl border-2 border-[var(--brand-honey)]/90 shadow-[0_0_0_9999px_rgba(15,15,18,0.38)]">
-                <div className="absolute inset-x-3 top-1/2 h-0.5 -translate-y-1/2 bg-[var(--brand-honey)] opacity-85" />
+              <div className="relative h-28 w-64">
+                {/* 4 Stylized Amber Viewfinder Corners */}
+                <span className="absolute top-0 left-0 h-5 w-5 rounded-tl-md border-t-2 border-l-2 border-[#F59E0B]" />
+                <span className="absolute top-0 right-0 h-5 w-5 rounded-tr-md border-t-2 border-r-2 border-[#F59E0B]" />
+                <span className="absolute bottom-0 left-0 h-5 w-5 rounded-bl-md border-b-2 border-l-2 border-[#F59E0B]" />
+                <span className="absolute right-0 bottom-0 h-5 w-5 rounded-br-md border-r-2 border-b-2 border-[#F59E0B]" />
+                {/* Subtle Amber Scan Line */}
+                <div className="absolute inset-x-4 top-1/2 h-px -translate-y-1/2 bg-[#F59E0B]/70" />
               </div>
             </div>
           )}
 
           {cameraState === 'starting' && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center text-[#FAF8F5]">
-              <Camera className="h-7 w-7 animate-pulse text-[var(--brand-honey)]" />
-              <span className="text-xs font-medium">Starting camera…</span>
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center text-neutral-200">
+              <BeeLoader label="A iniciar câmara…" className="text-neutral-200" />
             </div>
           )}
 
           {(cameraState === 'denied' || cameraState === 'unavailable') && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center text-[#FAF8F5]">
-              <AlertCircle className="h-7 w-7 text-[var(--brand-honey)]" />
-              <p className="text-xs font-medium">
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center text-neutral-300">
+              <AlertCircle className="h-6 w-6 text-[#F59E0B]" aria-hidden="true" />
+              <p className="text-xs leading-relaxed">
                 {cameraState === 'denied'
-                  ? 'Camera permission was blocked. Use manual barcode entry below.'
-                  : 'Camera is unavailable on this device. Enter the barcode manually below.'}
+                  ? 'Camera permission was blocked. Enter the barcode below.'
+                  : 'Camera is unavailable on this device. Enter the barcode below.'}
               </p>
             </div>
           )}
         </div>
 
-        {/* Manual Barcode Fallback (US-05) */}
+        {/* Simplified Manual Fallback */}
         <form onSubmit={handleManualSubmit} className="mt-4">
           <label
             htmlFor="manual-barcode-input"
-            className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)]"
+            className="mb-1.5 block text-xs font-medium text-neutral-400"
           >
-            <Keyboard className="h-3.5 w-3.5" aria-hidden="true" />
-            Manual Barcode Fallback (EAN-13 / EAN-8)
+            Código EAN
           </label>
           <div className="flex gap-2">
             <input
@@ -253,23 +264,24 @@ function BarcodeScannerDialog({
               type="text"
               inputMode="numeric"
               autoComplete="off"
-              placeholder="e.g. 5601234567890"
+              placeholder="5601234567890"
               value={manualCode}
               onChange={(e) => {
                 setManualCode(e.target.value);
                 if (manualError) setManualError(null);
               }}
-              className="h-12 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 font-mono text-sm tabular-nums text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/60 focus:border-[var(--brand-honey)] focus:outline-none"
+              className="h-10 flex-1 rounded-xl border border-neutral-800 bg-[#1A1A1F] px-3.5 font-mono text-sm tabular-nums text-white placeholder:text-neutral-500 focus:border-[#F59E0B] focus:outline-none"
             />
             <button
               type="submit"
-              className="h-12 rounded-xl bg-[var(--brand-honey)] px-5 text-sm font-bold text-[#0F0F12] transition hover:bg-[var(--brand-nectar)]"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#F59E0B] px-4 text-xs font-bold text-[#111111] transition hover:bg-[#FBBF24]"
             >
-              Look Up
+              <Search className="h-3.5 w-3.5" aria-hidden="true" />
+              Pesquisar
             </button>
           </div>
           {manualError && (
-            <p role="alert" className="mt-1.5 text-xs font-medium text-[var(--status-critical)]">
+            <p role="alert" className="mt-1.5 text-xs font-medium text-red-400">
               {manualError}
             </p>
           )}
