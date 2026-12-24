@@ -1,0 +1,82 @@
+<mxfile host="app.diagrams.net" modified="2026-12-24T12:52:00.000Z" agent="BSharp-Simple-Arch" version="24.7.17" type="device">
+  <diagram id="bsharp-simple-arch" name="Arquitetura B#">
+    <mxGraphModel dx="1140" dy="720" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1140" pageHeight="720" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- ==================== ATOR & EXTERNOS ==================== -->
+        <mxCell id="user" value="&lt;b style=&quot;font-size: 15px;&quot;&gt;Utilizador&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 12px; color: #57534E;&quot;&gt;Telemóvel / Browser&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;strokeWidth=2;fontColor=#141417;" vertex="1" parent="1">
+          <mxGeometry x="430" y="40" width="220" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="gh_pages" value="&lt;b style=&quot;font-size: 14px;&quot;&gt;GitHub Pages&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 12px; color: #5B21B6;&quot;&gt;Hosting Estático&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F3FF;strokeColor=#7C3AED;strokeWidth=1.8;fontColor=#141417;" vertex="1" parent="1">
+          <mxGeometry x="40" y="215" width="180" height="75" as="geometry" />
+        </mxCell>
+
+        <mxCell id="open_apis" value="&lt;b style=&quot;font-size: 14px;&quot;&gt;APIs de Produtos&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11.5px; color: #9A3412;&quot;&gt;Open Food Facts / Prices&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF7ED;strokeColor=#EA580C;strokeWidth=1.8;fontColor=#141417;" vertex="1" parent="1">
+          <mxGeometry x="870" y="360" width="220" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="backup_json" value="&lt;b style=&quot;font-size: 14px;&quot;&gt;Ficheiro .json&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 12px; color: #475569;&quot;&gt;Backup Local&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#64748B;strokeWidth=1.8;dashed=1;fontColor=#141417;" vertex="1" parent="1">
+          <mxGeometry x="870" y="520" width="220" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== CONTENTOR PRINCIPAL (DISPOSITIVO) ==================== -->
+        <mxCell id="pwa_box" value="App B# — No Dispositivo (PWA Offline)" style="swimlane;whiteSpace=wrap;html=1;startSize=36;fillColor=#FEF3C7;swimlaneFillColor=#FFFDF7;strokeColor=#D97706;strokeWidth=2.5;fontStyle=1;fontSize=14;fontColor=#141417;rounded=1;arcSize=5;" vertex="1" parent="1">
+          <mxGeometry x="280" y="160" width="520" height="490" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ui" value="&lt;b style=&quot;font-size: 15px;&quot;&gt;Interface (UI)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 12px; color: #92400E;&quot;&gt;React + Tailwind&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#F59E0B;strokeWidth=2;fontColor=#141417;" vertex="1" parent="pwa_box">
+          <mxGeometry x="130" y="60" width="260" height="75" as="geometry" />
+        </mxCell>
+
+        <mxCell id="engine" value="&lt;b style=&quot;font-size: 14px;&quot;&gt;Motor Financeiro&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 12px; color: #1E40AF;&quot;&gt;Previsão &amp;amp; Simulador (TS)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#2563EB;strokeWidth=2;fontColor=#141417;" vertex="1" parent="pwa_box">
+          <mxGeometry x="35" y="200" width="210" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="scanner" value="&lt;b style=&quot;font-size: 14px;&quot;&gt;Scanner &amp;amp; Preços&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 12px; color: #1E40AF;&quot;&gt;Câmara (Código de Barras)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#2563EB;strokeWidth=2;fontColor=#141417;" vertex="1" parent="pwa_box">
+          <mxGeometry x="275" y="200" width="210" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="db" value="&lt;b style=&quot;font-size: 15px;&quot;&gt;Base de Dados Local&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 12px; color: #065F46;&quot;&gt;IndexedDB (Dexie.js)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;strokeWidth=2;fontColor=#141417;" vertex="1" parent="pwa_box">
+          <mxGeometry x="110" y="360" width="300" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== LIGAÇÕES ==================== -->
+        <mxCell id="e_user_ui" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#D97706;strokeWidth=2;endArrow=classic;" edge="1" parent="1" source="user" target="ui">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_gh_pwa" value="Instala PWA" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.19;strokeColor=#7C3AED;strokeWidth=1.8;dashed=1;endArrow=classic;fontSize=11;fontColor=#5B21B6;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="gh_pages" target="pwa_box">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_ui_engine" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=0.25;exitY=1;entryX=0.5;entryY=0;strokeColor=#2563EB;strokeWidth=1.8;startArrow=classic;endArrow=classic;" edge="1" parent="1" source="ui" target="engine">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_ui_scanner" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=0.75;exitY=1;entryX=0.5;entryY=0;strokeColor=#2563EB;strokeWidth=1.8;startArrow=classic;endArrow=classic;" edge="1" parent="1" source="ui" target="scanner">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_engine_db" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=0.5;exitY=1;entryX=0.25;entryY=0;strokeColor=#059669;strokeWidth=1.8;startArrow=classic;endArrow=classic;" edge="1" parent="1" source="engine" target="db">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_scanner_db" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=0.5;exitY=1;entryX=0.75;entryY=0;strokeColor=#059669;strokeWidth=1.8;startArrow=classic;endArrow=classic;" edge="1" parent="1" source="scanner" target="db">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_scanner_api" value="Só Online" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#EA580C;strokeWidth=1.8;dashed=1;startArrow=classic;endArrow=classic;fontSize=11;fontColor=#9A3412;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="scanner" target="open_apis">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_db_backup" value="Export / Import" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#64748B;strokeWidth=1.8;dashed=1;startArrow=classic;endArrow=classic;fontSize=11;fontColor=#334155;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="db" target="backup_json">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

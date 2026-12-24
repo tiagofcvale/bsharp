@@ -30,10 +30,10 @@ flowchart LR
 **so that** every financial projection starts from my real cash position and warns me before I dip below my comfort threshold.
 
 ### Acceptance Criteria
-- [ ] Allows setting and manually adjusting the **Current Balance** (entered in currency format, stored internally as integer cents).
-- [ ] Allows configuring an optional **Safety Buffer** (default: `€0.00`), representing the minimum balance threshold the user wants to preserve.
-- [ ] Any direct manual balance override automatically logs a *"Balance Adjustment"* entry in the transaction history for full auditability.
-- [ ] Wallet settings persist locally in `IndexedDB` and survive browser restarts and offline usage.
+- [x] Allows setting and manually adjusting the **Current Balance** (entered in currency format, stored internally as integer cents).
+- [x] Allows configuring an optional **Safety Buffer** (default: `€0.00`), representing the minimum balance threshold the user wants to preserve.
+- [x] Any direct manual balance override automatically logs a *"Balance Adjustment"* entry in the transaction history for full auditability.
+- [x] Wallet settings persist locally in `IndexedDB` and survive browser restarts and offline usage.
 
 ---
 
@@ -43,9 +43,9 @@ flowchart LR
 **so that** my current balance remains accurate with minimal friction.
 
 ### Acceptance Criteria
-- [ ] Mobile-first quick-entry form supporting: **Type** (*Expense* by default, or *Income*), **Amount** (`> 0`), **Date** (defaults to today), and optional **Description / Category**.
-- [ ] Saving a transaction immediately updates the **Current Balance** (`+` income / `-` expense) and recalculates all forecast metrics and charts.
-- [ ] Allows viewing recent transactions, editing existing entries, or deleting mistakes (accurately reversing their impact on the Current Balance).
+- [x] Mobile-first quick-entry form supporting: **Type** (*Expense* by default, or *Income*), **Amount** (`> 0`), **Date** (defaults to today), and optional **Description / Category**.
+- [x] Saving a transaction immediately updates the **Current Balance** (`+` income / `-` expense) and recalculates all forecast metrics and charts.
+- [x] Allows viewing recent transactions, editing existing entries, or deleting mistakes (accurately reversing their impact on the Current Balance).
 
 ---
 
@@ -55,9 +55,9 @@ flowchart LR
 **so that** the forecast engine automatically accounts for them whenever my chosen planning horizon spans their scheduled dates.
 
 ### Acceptance Criteria
-- [ ] Allows creating recurring rules with: **Title**, **Type** (*Income* or *Expense*), **Amount**, **Frequency** (*Monthly* on day `1–31`, or *Weekly* on a specific weekday), and **Status** (*Active / Inactive*).
-- [ ] **Short-month clamping rule:** A monthly commitment scheduled for day `29`, `30`, or `31` is automatically projected onto the **last valid calendar day of shorter months** (e.g., Feb 28/29 or day 30 in 30-day months).
-- [ ] **Double-counting prevention:** Allows marking a due/today recurring occurrence as *"Paid / Received"*, updating the Current Balance and marking that specific cycle occurrence as settled so it is not deducted a second time.
+- [x] Allows creating recurring rules with: **Title**, **Type** (*Income* or *Expense*), **Amount**, **Frequency** (*Monthly* on day `1–31`, or *Weekly* on a specific weekday), and **Status** (*Active / Inactive*).
+- [x] **Short-month clamping rule:** A monthly commitment scheduled for day `29`, `30`, or `31` is automatically projected onto the **last valid calendar day of shorter months** (e.g., Feb 28/29 or day 30 in 30-day months).
+- [x] **Double-counting prevention:** Allows marking a due/today recurring occurrence as *"Paid / Received"*, updating the Current Balance and marking that specific cycle occurrence as settled so it is not deducted a second time.
 
 ---
 
@@ -67,10 +67,10 @@ flowchart LR
 **so that** I know my exact projected ending balance and whether I face any cash crunch along the way.
 
 ### Acceptance Criteria
-- [ ] Provides one-tap horizon presets (**7 days**, **14 days**, **30 days**) alongside a custom date picker (`Start Date` = today, `End Date` >= today).
-- [ ] Renders a **Daily Projected Balance Chart**, where each day $d$ in the horizon is computed as:
+- [x] Provides one-tap horizon presets (**7 days**, **14 days**, **30 days**) alongside a custom date picker (`Start Date` = today, `End Date` >= today).
+- [x] Renders a **Daily Projected Balance Chart**, where each day $d$ in the horizon is computed as:
   `Balance(d) = Balance(d - 1) + RecurringIncome(d) - RecurringExpenses(d) - ActiveSimulatedItems(d)`
-- [ ] Displays 3 headline KPIs for the selected horizon:
+- [x] Displays 3 headline KPIs for the selected horizon:
   1. **Projected Ending Balance** (on the final day of the selected window).
   2. **Lowest Projected Balance (Trough)** and the date it occurs — triggering a warning state if it drops below the *Safety Buffer* and a critical alert if it drops below `€0.00`.
   3. **Safe-to-Spend** (total disposable slack and daily average across the horizon): strictly bounded by the **Lowest Projected Balance** minus the *Safety Buffer*, ensuring the user is never told they can safely spend money today that is needed to survive a dip before a future paycheck arrives.
@@ -83,11 +83,11 @@ flowchart LR
 **so that** I can identify the item, fetch or save its real price, and add it directly to my simulation.
 
 ### Acceptance Criteria
-- [ ] Opens an in-browser camera scanner (`HTTPS`) supporting `EAN-13` and `EAN-8` barcodes, plus a manual barcode input fallback if a label is damaged or camera permission is unavailable.
-- [ ] **Priority 1 — Local Catalog (`0ms` / Offline):** If the barcode already exists locally, immediately returns the saved product details and most recent price.
-- [ ] **Priority 2 — Open Public APIs (Online):** Queries **Open Food Facts** (product name, brand, image) and **Open Prices** (recent `EUR` prices) in parallel.
-- [ ] **Priority 3 — Frictionless Price Fallback:** When a product is found (or scanned offline) without an available price in *Open Prices*, pre-fills any known product metadata and immediately focuses the numeric price input for quick shelf-price entry.
-- [ ] Confirming a price saves/updates the product in the Local Catalog and appends a timestamped price entry (`date` + `priceCents`) to its price history, allowing immediate addition to a simulated plan/basket.
+- [x] Opens an in-browser camera scanner (`HTTPS`) supporting `EAN-13` and `EAN-8` barcodes, plus a manual barcode input fallback if a label is damaged or camera permission is unavailable.
+- [x] **Priority 1 — Local Catalog (`0ms` / Offline):** If the barcode already exists locally, immediately returns the saved product details and most recent price.
+- [x] **Priority 2 — Open Public APIs (Online):** Queries **Open Food Facts** (product name, brand, image) and **Open Prices** (recent `EUR` prices) in parallel.
+- [x] **Priority 3 — Frictionless Price Fallback:** When a product is found (or scanned offline) without an available price in *Open Prices*, pre-fills any known product metadata and immediately focuses the numeric price input for quick shelf-price entry.
+- [x] Confirming a price saves/updates the product in the Local Catalog and appends a timestamped price entry (`date` + `priceCents`) to its price history, allowing immediate addition to a simulated plan/basket.
 
 ---
 
@@ -97,9 +97,9 @@ flowchart LR
 **so that** I can build future weekly plans in seconds and track price changes over time.
 
 ### Acceptance Criteria
-- [ ] Allows creating and editing catalog items manually with **Name**, **Unit Price**, and optional **Category** (barcode optional).
-- [ ] Supports instant local search by product name or barcode.
-- [ ] Whenever an existing item's price is updated, preserves its historical price entries and displays the delta against the previous recorded price (e.g., `+€0.20` or `-5%`).
+- [x] Allows creating and editing catalog items manually with **Name**, **Unit Price**, and optional **Category** (barcode optional).
+- [x] Supports instant local search by product name or barcode.
+- [x] Whenever an existing item's price is updated, preserves its historical price entries and displays the delta against the previous recorded price (e.g., `+€0.20` or `-5%`).
 
 ---
 
@@ -109,10 +109,10 @@ flowchart LR
 **so that** I can simulate different spending choices and see their real-time impact on my projected balance.
 
 ### Acceptance Criteria
-- [ ] Allows adding planned items to the simulator (from the Barcode Scanner, Local Catalog, or quick ad-hoc entry) with **Quantity**, **Unit Price**, and **Scheduled Date**, optionally grouped inside a **Basket** with a target date (e.g., *"Saturday Groceries"*).
-- [ ] Every individual planned item and every Basket includes an **Active / Ignored Toggle** that recalculates Projected Ending Balance, Lowest Balance, Safe-to-Spend, and the Forecast Chart in real time without deleting the item.
-- [ ] Displays active subtotals per basket and for the entire active simulation window.
-- [ ] **Planned → Actual Reconciliation (No Double-Counting):** Allows marking a planned item or basket as *"Purchased / Completed"* (with an option to adjust the final receipt total actually paid), automatically creating the real transaction (`US-02`) and removing the item from pending simulated deductions.
+- [x] Allows adding planned items to the simulator (from the Barcode Scanner, Local Catalog, or quick ad-hoc entry) with **Quantity**, **Unit Price**, and **Scheduled Date**, optionally grouped inside a **Basket** with a target date (e.g., *"Saturday Groceries"*).
+- [x] Every individual planned item and every Basket includes an **Active / Ignored Toggle** that recalculates Projected Ending Balance, Lowest Balance, Safe-to-Spend, and the Forecast Chart in real time without deleting the item.
+- [x] Displays active subtotals per basket and for the entire active simulation window.
+- [x] **Planned → Actual Reconciliation (No Double-Counting):** Allows marking a planned item or basket as *"Purchased / Completed"* (with an option to adjust the final receipt total actually paid), automatically creating the real transaction (`US-02`) and removing the item from pending simulated deductions.
 
 ---
 
@@ -122,17 +122,17 @@ flowchart LR
 **so that** I never get surprised at checkout or accidentally overspend beyond my budget or safety buffer.
 
 ### Acceptance Criteria
-- [ ] **Session Start:** Allows starting *Shop Mode* either as a fresh shopping trip or pre-loaded from an existing planned **Basket** (`US-07`), with an optional **Trip Spending Limit** (in euros, stored in integer cents).
-- [ ] **Rapid In-Aisle Item Management:** Supports continuous barcode scanning (`US-05` lookup pipeline), quick manual item entry (for unweighted/non-barcoded items like fresh produce or bakery), and one-tap quantity adjustments (`+` / `-` / remove) if an item is put back on the shelf.
-- [ ] **Live Financial HUD:** Continuously displays at the top of the screen:
+- [x] **Session Start:** Allows starting *Shop Mode* either as a fresh shopping trip or pre-loaded from an existing planned **Basket** (`US-07`), with an optional **Trip Spending Limit** (in euros, stored in integer cents).
+- [x] **Rapid In-Aisle Item Management:** Supports continuous barcode scanning (`US-05` lookup pipeline), quick manual item entry (for unweighted/non-barcoded items like fresh produce or bakery), and one-tap quantity adjustments (`+` / `-` / remove) if an item is put back on the shelf.
+- [x] **Live Financial HUD:** Continuously displays at the top of the screen:
   1. **Current Cart Total**
   2. **Post-Purchase Wallet Balance** (`Current Balance - Current Cart Total`)
   3. **Updated Projected Horizon Impact** (how this cart affects the active forecast's *Lowest Projected Balance* and *Ending Balance*, factoring out the linked planned basket if started from one so it is not subtracted twice).
-- [ ] **Real-Time Overspending Alerts:** Triggers clear visual warnings (and optional mobile haptic feedback via `navigator.vibrate` when supported) as soon as adding an item causes:
+- [x] **Real-Time Overspending Alerts:** Triggers clear visual warnings (and optional mobile haptic feedback via `navigator.vibrate` when supported) as soon as adding an item causes:
   - The Cart Total to approach (`>= 85%`) or exceed the optional **Trip Spending Limit**.
   - The Post-Purchase Wallet Balance or the horizon's **Lowest Projected Balance** to drop below the **Safety Buffer** (*Warning*) or below `€0.00` (*Critical Alert*).
-- [ ] **Session Persistence:** Persists the active *Shop Mode* cart state locally in `IndexedDB` so locking the phone screen, switching apps, or refreshing the browser in-store never loses scanned items.
-- [ ] **Checkout & Reconciliation:** Completing *Shop Mode* allows an optional final receipt total adjustment (for store discounts or weight differences), logs the **Actual Transaction** (`US-02`), saves any newly entered/updated product prices to the **Local Catalog** (`US-06`), and marks any linked planned basket (`US-07`) as completed to prevent double-counting. Also supports discarding/canceling the session or saving it as a planned basket without modifying the actual balance.
+- [x] **Session Persistence:** Persists the active *Shop Mode* cart state locally in `IndexedDB` so locking the phone screen, switching apps, or refreshing the browser in-store never loses scanned items.
+- [x] **Checkout & Reconciliation:** Completing *Shop Mode* allows an optional final receipt total adjustment (for store discounts or weight differences), logs the **Actual Transaction** (`US-02`), saves any newly entered/updated product prices to the **Local Catalog** (`US-06`), and marks any linked planned basket (`US-07`) as completed to prevent double-counting. Also supports discarding/canceling the session or saving it as a planned basket without modifying the actual balance.
 
 ---
 
@@ -142,18 +142,18 @@ flowchart LR
 **so that** my personal data stays safe on my device while recruiters or friends can test **B#** effortlessly on GitHub Pages.
 
 ### Acceptance Criteria
-- [ ] Includes a valid Web App Manifest and Service Worker enabling **"Add to Home Screen / Install App"** on Android and full offline operation (excluding new external API lookups).
-- [ ] Invokes `navigator.storage.persist()` on initialization to protect local `IndexedDB` data against automatic browser storage eviction.
-- [ ] **Export Backup:** Downloads a versioned, timestamped `.json` file containing the complete local database state.
-- [ ] **Import Backup:** Validates schema integrity of a selected `.json` backup file and prompts for explicit confirmation before overwriting existing local data.
-- [ ] **Demo Mode:** Provides a clear action to populate the app with a realistic sample dataset (balance, recurring bills, product catalog, and an active weekly shopping simulation), alongside an option to reset/clear demo data back to a clean slate.
+- [x] Includes a valid Web App Manifest and Service Worker enabling **"Add to Home Screen / Install App"** on Android and full offline operation (excluding new external API lookups).
+- [x] Invokes `navigator.storage.persist()` on initialization to protect local `IndexedDB` data against automatic browser storage eviction.
+- [x] **Export Backup:** Downloads a versioned, timestamped `.json` file containing the complete local database state.
+- [x] **Import Backup:** Validates schema integrity of a selected `.json` backup file and prompts for explicit confirmation before overwriting existing local data.
+- [x] **Demo Mode:** Provides a clear action to populate the app with a realistic sample dataset (balance, recurring bills, product catalog, and an active weekly shopping simulation), alongside an option to reset/clear demo data back to a clean slate.
 
 ---
 
 ## Open Review Checklist Before Implementation
 
-- [ ] Validate that the **Planned → Actual** reconciliation flow (`US-03` & `US-07`) matches daily usage expectations.
-- [ ] Validate the **Safe-to-Spend** formula bounded by the intermediate **Lowest Projected Balance** (`US-04`).
-- [ ] Validate optional **Basket** grouping alongside standalone planned items (`US-07`).
-- [ ] Validate the **Live In-Store Shop Mode** flow, HUD metrics, and alert thresholds (`US-08`).
-- [ ] Confirm if any acceptance criterion should be simplified or adjusted before moving to the implementation plan.
+- [x] Validate that the **Planned → Actual** reconciliation flow (`US-03` & `US-07`) matches daily usage expectations.
+- [x] Validate the **Safe-to-Spend** formula bounded by the intermediate **Lowest Projected Balance** (`US-04`).
+- [x] Validate optional **Basket** grouping alongside standalone planned items (`US-07`).
+- [x] Validate the **Live In-Store Shop Mode** flow, HUD metrics, and alert thresholds (`US-08`).
+- [x] Confirm if any acceptance criterion should be simplified or adjusted before moving to the implementation plan.
