@@ -84,8 +84,8 @@ export default defineConfig({
         scope: BASE_PATH,
         display: 'standalone',
         orientation: 'portrait',
-        theme_color: '#FFFDF7',
-        background_color: '#FFFDF7',
+        theme_color: '#FFFDF2',
+        background_color: '#FFFDF2',
         categories: ['finance', 'productivity', 'shopping'],
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

@@ -140,9 +140,9 @@ export function AppShell({
     : 0;
 
   return (
-    <div className="min-h-svh bg-white pb-24 text-[var(--text-primary)] dark:bg-[#121212]">
+    <div className="min-h-svh bg-[#FFFDF2] pb-24 text-[var(--text-primary)] dark:bg-[#121212]">
       {/* Clean Sticky Top Header */}
-      <header className="sticky top-0 z-30 border-b border-neutral-100 bg-white/90 backdrop-blur-md dark:border-neutral-800/60 dark:bg-[#121212]/90">
+      <header className="sticky top-0 z-30 border-b border-amber-200/50 bg-[#FFFDF2]/90 backdrop-blur-md dark:border-neutral-800/60 dark:bg-[#121212]/90">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-2.5">
           <div className="flex items-center gap-2.5">
             {/* Interactive B# Logo with 60° rotation + flying bees Easter egg */}

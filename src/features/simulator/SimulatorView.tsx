@@ -90,7 +90,7 @@ export function SimulatorView({
   return (
     <div className="space-y-8">
       {/* Single Focal Block: Compact Live What-If Impact Bar */}
-      <section className="relative overflow-hidden rounded-2xl border border-neutral-200/80 bg-neutral-50 px-4 py-4 dark:border-neutral-800 dark:bg-neutral-900/60">
+      <section className="relative overflow-hidden rounded-2xl border border-amber-200/70 bg-[#FEF8E2]/80 px-4 py-4 dark:border-neutral-800 dark:bg-neutral-900/60">
         <HoneycombPattern />
         <div className="relative flex items-center justify-between gap-2 border-b border-neutral-200/70 pb-3 dark:border-neutral-800/70">
           <div className="flex items-center gap-2">

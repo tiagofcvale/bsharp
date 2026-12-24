@@ -326,7 +326,7 @@ export function SettingsView({
                 Beeswax Light ou Charcoal Dark
               </p>
             </div>
-            <div className="inline-grid grid-cols-2 rounded-xl bg-neutral-100 p-1 dark:bg-neutral-900">
+            <div className="inline-grid grid-cols-2 rounded-xl bg-amber-100/60 p-1 dark:bg-neutral-900">
               <button
                 type="button"
                 aria-pressed={theme === 'light'}

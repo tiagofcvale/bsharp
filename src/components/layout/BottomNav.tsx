@@ -37,7 +37,7 @@ export function BottomNav({
   return (
     <nav
       aria-label="Primary navigation"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-neutral-100 bg-white/95 backdrop-blur-md dark:border-neutral-800/60 dark:bg-[#121212]/95"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-amber-200/50 bg-[#FFFDF2]/95 backdrop-blur-md dark:border-neutral-800/60 dark:bg-[#121212]/95"
     >
       <div className="relative mx-auto max-w-2xl px-2">
         {/* Scroll-proof sliding amber top indicator */}

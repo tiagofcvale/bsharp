@@ -91,7 +91,7 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
             placeholder="Pesquisar produto, marca ou código EAN…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50 pr-3.5 pl-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--brand-honey)] focus:bg-white focus:outline-none dark:border-neutral-800 dark:bg-neutral-900/60 dark:focus:bg-neutral-900"
+            className="h-11 w-full rounded-xl border border-amber-200/70 bg-white pr-3.5 pl-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--brand-honey)] focus:ring-2 focus:ring-amber-500/25 focus:outline-none dark:border-neutral-800 dark:bg-neutral-900/60 dark:focus:bg-neutral-900"
           />
         </div>
 

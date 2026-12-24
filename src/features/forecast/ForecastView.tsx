@@ -6,10 +6,9 @@ import {
   Pencil,
   Plus,
   SlidersHorizontal,
-  Sparkles,
   Trash2,
 } from 'lucide-react';
-import { deleteTransaction, loadDemoModeData } from '@/db';
+import { deleteTransaction } from '@/db';
 import type { ISODateString } from '@/domain/dates';
 import type {
   HorizonPreset,
@@ -59,7 +58,6 @@ export function ForecastView({
   customEndDate,
   onSelectHorizonPreset,
   onChangeCustomEndDate,
-  isCleanSlate,
 }: ForecastViewProps) {
   const [isWalletModalOpen, setIsWalletModalOpen] = useState(false);
   const [isTxModalOpen, setIsTxModalOpen] = useState(false);
@@ -69,7 +67,7 @@ export function ForecastView({
   return (
     <div className="space-y-8">
       {/* Single Focal Block: Saldo atual + Safe-to-Spend */}
-      <section className="relative overflow-hidden rounded-2xl border border-neutral-200/80 bg-neutral-50 p-5 dark:border-neutral-800 dark:bg-neutral-900/60">
+      <section className="relative overflow-hidden rounded-2xl border border-amber-200/70 bg-[#FEF8E2]/80 p-5 dark:border-neutral-800 dark:bg-neutral-900/60">
         <HoneycombPattern />
 
         <div className="relative flex flex-wrap items-center justify-between gap-4">
@@ -101,16 +99,6 @@ export function ForecastView({
           </div>
 
           <div className="flex items-center gap-2">
-            {isCleanSlate && (
-              <button
-                type="button"
-                onClick={() => void loadDemoModeData(today)}
-                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 text-xs font-medium text-[var(--text-muted)] transition hover:bg-neutral-50 hover:text-[var(--text-primary)] dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
-              >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                Demo
-              </button>
-            )}
             <div
               className={`relative rounded-xl ${
                 transactions.length === 0 ? 'p-[1.5px]' : ''
@@ -180,7 +168,7 @@ export function ForecastView({
           <div
             role="group"
             aria-label="Horizonte de previsão"
-            className="inline-grid w-full grid-cols-4 rounded-xl bg-neutral-100 p-1 sm:w-auto dark:bg-neutral-900"
+            className="inline-grid w-full grid-cols-4 rounded-xl bg-amber-100/60 p-1 sm:w-auto dark:bg-neutral-900"
           >
             {HORIZON_OPTIONS.map(({ preset, label }) => {
               const active = horizonPreset === preset;
@@ -289,7 +277,7 @@ export function ForecastView({
             />
           </div>
         ) : (
-          <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800/60">
+          <ul className="mt-3 divide-y divide-amber-900/[0.06] dark:divide-neutral-800/60">
             {transactions.slice(0, 15).map((tx, index) => {
               const signedCents =
                 tx.type === 'expense' ? -tx.amountCents : tx.amountCents;
@@ -299,7 +287,7 @@ export function ForecastView({
                   key={tx.id}
                   as="li"
                   delay={Math.min(index, 8) * 0.025}
-                  className="-mx-2 flex items-center justify-between gap-3 rounded-xl px-2 py-3 transition hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40"
+                  className="-mx-2 flex items-center justify-between gap-3 rounded-xl px-2 py-3 transition hover:bg-amber-100/35 dark:hover:bg-neutral-900/40"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <span
