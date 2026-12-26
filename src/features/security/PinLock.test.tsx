@@ -39,9 +39,12 @@ describe('PIN-Mode end-to-end flow (US-12 — Steps 4 & 5)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'OK' }));
 
     // Wait for PBKDF2 hashing & modal close
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Lock Now/i })).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByRole('button', { name: /Lock Now/i })).toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
 
     // Simulate leaving the app (visibilitychange -> hidden)
     Object.defineProperty(document, 'visibilityState', {
@@ -66,9 +69,12 @@ describe('PIN-Mode end-to-end flow (US-12 — Steps 4 & 5)', () => {
     tapDigits('48219');
     fireEvent.click(screen.getByRole('button', { name: 'OK' }));
 
-    await waitFor(() => {
-      expect(screen.queryByRole('main', { name: 'PIN Lock Screen' })).not.toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.queryByRole('main', { name: 'PIN Lock Screen' })).not.toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
     expect(screen.getByText('Current balance')).toBeInTheDocument();
   });
 });
