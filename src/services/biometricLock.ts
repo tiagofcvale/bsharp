@@ -8,9 +8,13 @@
 
 export const BIOMETRIC_STORAGE_KEY = 'bsharp-biometric-lock';
 
+export type BiometricMethod = 'none' | 'fingerprint' | 'face';
+export type ActiveBiometricMethod = Exclude<BiometricMethod, 'none'>;
+
 export interface BiometricLockRecord {
   version: 1;
   enabled: boolean;
+  method: ActiveBiometricMethod;
   credentialId: string; // base64url encoded credential ID
   enrolledAt: string;
 }
@@ -87,9 +91,12 @@ export function readBiometricRecord(
     ) {
       return null;
     }
+    const method: ActiveBiometricMethod =
+      parsed.method === 'face' ? 'face' : 'fingerprint';
     return {
       version: 1,
       enabled: parsed.enabled,
+      method,
       credentialId: parsed.credentialId,
       enrolledAt: typeof parsed.enrolledAt === 'string' ? parsed.enrolledAt : '',
     };
@@ -98,11 +105,20 @@ export function readBiometricRecord(
   }
 }
 
+export function getBiometricMethod(
+  storage: Storage | null = getDefaultStorage(),
+): BiometricMethod {
+  const record = readBiometricRecord(storage);
+  if (!record?.enabled || !record.credentialId) {
+    return 'none';
+  }
+  return record.method;
+}
+
 export function isBiometricEnabled(
   storage: Storage | null = getDefaultStorage(),
 ): boolean {
-  const record = readBiometricRecord(storage);
-  return Boolean(record?.enabled && record.credentialId);
+  return getBiometricMethod(storage) !== 'none';
 }
 
 export function disableBiometricUnlock(
@@ -113,10 +129,12 @@ export function disableBiometricUnlock(
 }
 
 /**
- * Enrolls the device's default platform biometric authenticator (Fingerprint / Face ID)
- * and persists only the local credential ID in `localStorage`.
+ * Enrolls the device's platform biometric authenticator for the chosen method
+ * (`'fingerprint'` or `'face'`, mutually exclusive) and persists only the local
+ * credential ID and method in `localStorage`.
  */
 export async function enrollBiometricUnlock(
+  method: ActiveBiometricMethod = 'fingerprint',
   storage: Storage | null = getDefaultStorage(),
 ): Promise<BiometricResult> {
   const supported = await isBiometricSupported();
@@ -166,6 +184,7 @@ export async function enrollBiometricUnlock(
     const record: BiometricLockRecord = {
       version: 1,
       enabled: true,
+      method,
       credentialId,
       enrolledAt: new Date().toISOString(),
     };

@@ -6,12 +6,14 @@ import {
   disablePinLock,
   enablePinLock,
   enrollBiometricUnlock,
+  getBiometricMethod,
   getCooldownMsRemaining,
-  isBiometricEnabled,
   isBiometricSupported,
   isPinLockEnabled,
   verifyBiometricUnlock,
   verifyPinAttempt,
+  type ActiveBiometricMethod,
+  type BiometricMethod,
   type BiometricResult,
   type PinVerifyResult,
 } from '@/services';
@@ -21,10 +23,11 @@ export interface PinLockController {
   isLocked: boolean;
   cooldownSecondsRemaining: number;
   biometricSupported: boolean;
+  biometricMethod: BiometricMethod;
   biometricEnabled: boolean;
   unlockWithPin: (pin: string) => Promise<PinVerifyResult>;
   unlockWithBiometric: () => Promise<BiometricResult>;
-  enableBiometric: () => Promise<BiometricResult>;
+  enableBiometric: (method: ActiveBiometricMethod) => Promise<BiometricResult>;
   disableBiometric: () => void;
   lockNow: () => void;
   enablePin: (pin: string) => Promise<void>;
@@ -54,8 +57,8 @@ export function usePinLock(): PinLockController {
     () => readCooldownSeconds(),
   );
   const [biometricSupported, setBiometricSupported] = useState<boolean>(false);
-  const [biometricEnabled, setBiometricEnabled] = useState<boolean>(() =>
-    isBiometricEnabled(),
+  const [biometricMethod, setBiometricMethod] = useState<BiometricMethod>(() =>
+    getBiometricMethod(),
   );
 
   useEffect(() => {
@@ -155,23 +158,26 @@ export function usePinLock(): PinLockController {
     disablePinLock();
     disableBiometricUnlock();
     setIsEnabled(false);
-    setBiometricEnabled(false);
+    setBiometricMethod('none');
     setIsLocked(false);
     setCooldownSecondsRemaining(0);
     return { ok: true };
   }, []);
 
-  const enableBiometric = useCallback(async (): Promise<BiometricResult> => {
-    const result = await enrollBiometricUnlock();
-    if (result.ok) {
-      setBiometricEnabled(true);
-    }
-    return result;
-  }, []);
+  const enableBiometric = useCallback(
+    async (method: ActiveBiometricMethod): Promise<BiometricResult> => {
+      const result = await enrollBiometricUnlock(method);
+      if (result.ok) {
+        setBiometricMethod(method);
+      }
+      return result;
+    },
+    [],
+  );
 
   const disableBiometric = useCallback(() => {
     disableBiometricUnlock();
-    setBiometricEnabled(false);
+    setBiometricMethod('none');
   }, []);
 
   const unlockWithBiometric = useCallback(async (): Promise<BiometricResult> => {
@@ -190,7 +196,7 @@ export function usePinLock(): PinLockController {
     clearPinLockOnReset();
     disableBiometricUnlock();
     setIsEnabled(false);
-    setBiometricEnabled(false);
+    setBiometricMethod('none');
     setIsLocked(false);
     setCooldownSecondsRemaining(0);
   }, []);
@@ -200,7 +206,8 @@ export function usePinLock(): PinLockController {
     isLocked,
     cooldownSecondsRemaining,
     biometricSupported,
-    biometricEnabled,
+    biometricMethod,
+    biometricEnabled: biometricMethod !== 'none',
     unlockWithPin,
     unlockWithBiometric,
     enableBiometric,

@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Fingerprint } from 'lucide-react';
-import type { BiometricResult } from '@/services/biometricLock';
+import { Fingerprint, ScanFace } from 'lucide-react';
+import type { BiometricMethod, BiometricResult } from '@/services/biometricLock';
 import type { PinVerifyResult } from '@/services/pinLock';
 import { BSharpLogo, ConfirmDialog, HoneycombPattern } from '@/components/ui';
 import { PinKeypad } from './PinKeypad';
 
 export interface PinLockScreenProps {
   cooldownSecondsRemaining: number;
-  biometricEnabled?: boolean;
+  biometricMethod?: BiometricMethod;
   onUnlock: (pin: string) => Promise<PinVerifyResult>;
   onUnlockWithBiometric?: () => Promise<BiometricResult>;
   onResetApp: () => Promise<void>;
@@ -15,11 +15,12 @@ export interface PinLockScreenProps {
 
 export function PinLockScreen({
   cooldownSecondsRemaining,
-  biometricEnabled = false,
+  biometricMethod = 'none',
   onUnlock,
   onUnlockWithBiometric,
   onResetApp,
 }: PinLockScreenProps) {
+  const biometricEnabled = biometricMethod !== 'none';
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isChecking, setIsChecking] = useState(false);
@@ -142,8 +143,17 @@ export function PinLockScreen({
             onClick={() => void handleBiometricUnlock()}
             className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl border border-neutral-200/80 bg-white px-4 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--brand-honey)] hover:bg-amber-50/60 disabled:opacity-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
           >
-            <Fingerprint className="h-4.5 w-4.5 text-[#F59E0B]" aria-hidden="true" />
-            Unlock with Fingerprint
+            {biometricMethod === 'face' ? (
+              <>
+                <ScanFace className="h-4.5 w-4.5 text-[#F59E0B]" aria-hidden="true" />
+                Unlock with Face
+              </>
+            ) : (
+              <>
+                <Fingerprint className="h-4.5 w-4.5 text-[#F59E0B]" aria-hidden="true" />
+                Unlock with Fingerprint
+              </>
+            )}
           </button>
         )}
 

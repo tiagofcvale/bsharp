@@ -2,6 +2,7 @@ import {
   BIOMETRIC_STORAGE_KEY,
   disableBiometricUnlock,
   enrollBiometricUnlock,
+  getBiometricMethod,
   isBiometricEnabled,
   isBiometricSupported,
   verifyBiometricUnlock,
@@ -49,14 +50,20 @@ describe('services/biometricLock (WebAuthn Platform Fingerprint)', () => {
     });
 
     await expect(isBiometricSupported()).resolves.toBe(true);
-    await expect(enrollBiometricUnlock()).resolves.toEqual({ ok: true });
+    await expect(enrollBiometricUnlock('fingerprint')).resolves.toEqual({ ok: true });
     expect(isBiometricEnabled()).toBe(true);
+    expect(getBiometricMethod()).toBe('fingerprint');
     expect(window.localStorage.getItem(BIOMETRIC_STORAGE_KEY)).toBeTruthy();
 
     await expect(verifyBiometricUnlock()).resolves.toEqual({ ok: true });
 
+    // Switching to Face replaces Fingerprint (mutually exclusive)
+    await expect(enrollBiometricUnlock('face')).resolves.toEqual({ ok: true });
+    expect(getBiometricMethod()).toBe('face');
+
     disableBiometricUnlock();
     expect(isBiometricEnabled()).toBe(false);
+    expect(getBiometricMethod()).toBe('none');
   });
 
   it('rejects assertion if User Verified (UV) flag bit is not set', async () => {

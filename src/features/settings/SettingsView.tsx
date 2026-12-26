@@ -3,12 +3,14 @@ import {
   CheckCircle2,
   Download,
   FileSpreadsheet,
+  Fingerprint,
   KeyRound,
   Lock,
   Moon,
   Pencil,
   Plus,
   RotateCcw,
+  ScanFace,
   ShieldCheck,
   Sparkles,
   Sun,
@@ -453,39 +455,91 @@ export function SettingsView({
           )}
 
           {pinLock && pinLock.isEnabled && pinLock.biometricSupported && (
-            <div className="flex items-center justify-between gap-3 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div>
                 <p className="text-xs font-medium text-[var(--text-primary)]">
-                  Fingerprint Unlock
+                  Biometric Unlock
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)]">
-                  Use your phone&apos;s default fingerprint sensor to unlock B#
+                  Choose Fingerprint or Face as your primary unlock method
                 </p>
               </div>
-              <HexSwitch
-                checked={pinLock.biometricEnabled}
-                ariaLabel="Fingerprint Unlock"
-                onChange={(next) => {
-                  if (next) {
-                    void pinLock.enableBiometric().then((res) => {
+              <div
+                role="group"
+                aria-label="Biometric unlock method"
+                className="inline-grid grid-cols-3 rounded-xl bg-amber-100/60 p-1 dark:bg-neutral-900"
+              >
+                <button
+                  type="button"
+                  aria-pressed={pinLock.biometricMethod === 'none'}
+                  onClick={() => {
+                    if (pinLock.biometricMethod !== 'none') {
+                      pinLock.disableBiometric();
+                      setStatusBanner({
+                        tone: 'success',
+                        message: 'Biometric unlock disabled.',
+                      });
+                    }
+                  }}
+                  className={`inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-xs font-medium transition-colors ${
+                    pinLock.biometricMethod === 'none'
+                      ? 'bg-white font-semibold text-[var(--text-primary)] shadow-2xs dark:bg-neutral-800'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  Off
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={pinLock.biometricMethod === 'fingerprint'}
+                  onClick={() => {
+                    if (pinLock.biometricMethod === 'fingerprint') return;
+                    void pinLock.enableBiometric('fingerprint').then((res) => {
                       if (res.ok) {
                         setStatusBanner({
                           tone: 'success',
-                          message: 'Fingerprint unlock enabled on this device.',
+                          message: 'Fingerprint unlock enabled as primary method.',
                         });
                       } else if (!res.cancelled && res.error) {
                         setStatusBanner({ tone: 'error', message: res.error });
                       }
                     });
-                  } else {
-                    pinLock.disableBiometric();
-                    setStatusBanner({
-                      tone: 'success',
-                      message: 'Fingerprint unlock disabled.',
+                  }}
+                  className={`inline-flex h-8 items-center justify-center gap-1 rounded-lg px-2.5 text-xs font-medium transition-colors ${
+                    pinLock.biometricMethod === 'fingerprint'
+                      ? 'bg-white font-semibold text-[var(--text-primary)] shadow-2xs dark:bg-neutral-800'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Fingerprint className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Fingerprint</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={pinLock.biometricMethod === 'face'}
+                  onClick={() => {
+                    if (pinLock.biometricMethod === 'face') return;
+                    void pinLock.enableBiometric('face').then((res) => {
+                      if (res.ok) {
+                        setStatusBanner({
+                          tone: 'success',
+                          message: 'Face unlock enabled as primary method.',
+                        });
+                      } else if (!res.cancelled && res.error) {
+                        setStatusBanner({ tone: 'error', message: res.error });
+                      }
                     });
-                  }
-                }}
-              />
+                  }}
+                  className={`inline-flex h-8 items-center justify-center gap-1 rounded-lg px-2.5 text-xs font-medium transition-colors ${
+                    pinLock.biometricMethod === 'face'
+                      ? 'bg-white font-semibold text-[var(--text-primary)] shadow-2xs dark:bg-neutral-800'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <ScanFace className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Face</span>
+                </button>
+              </div>
             </div>
           )}
 

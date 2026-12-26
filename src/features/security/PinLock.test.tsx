@@ -79,7 +79,7 @@ describe('PIN-Mode end-to-end flow (US-12 — Steps 4 & 5)', () => {
     expect(screen.getByText('Current balance')).toBeInTheDocument();
   });
 
-  it('automatically triggers fingerprint unlock on mount and on returning from background when biometricEnabled is true', async () => {
+  it('automatically triggers Face or Fingerprint unlock on mount and on returning from background', async () => {
     const onUnlockWithBiometric = vi
       .fn()
       .mockResolvedValue({ ok: false, cancelled: true });
@@ -87,12 +87,15 @@ describe('PIN-Mode end-to-end flow (US-12 — Steps 4 & 5)', () => {
     render(
       <PinLockScreen
         cooldownSecondsRemaining={0}
-        biometricEnabled={true}
+        biometricMethod="face"
         onUnlock={vi.fn()}
         onUnlockWithBiometric={onUnlockWithBiometric}
         onResetApp={vi.fn()}
       />,
     );
+
+    expect(screen.getByRole('button', { name: /Unlock with Face/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Unlock with Fingerprint/i })).not.toBeInTheDocument();
 
     // Prompts immediately on mount (does not loop on cancel)
     await waitFor(() => {
