@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from '@/App';
+import { PinLockScreen } from './PinLockScreen';
 
 function tapDigits(digits: string) {
   for (const ch of digits) {
@@ -76,5 +77,47 @@ describe('PIN-Mode end-to-end flow (US-12 — Steps 4 & 5)', () => {
       { timeout: 4000 },
     );
     expect(screen.getByText('Current balance')).toBeInTheDocument();
+  });
+
+  it('automatically triggers fingerprint unlock on mount and on returning from background when biometricEnabled is true', async () => {
+    const onUnlockWithBiometric = vi
+      .fn()
+      .mockResolvedValue({ ok: false, cancelled: true });
+
+    render(
+      <PinLockScreen
+        cooldownSecondsRemaining={0}
+        biometricEnabled={true}
+        onUnlock={vi.fn()}
+        onUnlockWithBiometric={onUnlockWithBiometric}
+        onResetApp={vi.fn()}
+      />,
+    );
+
+    // Prompts immediately on mount (does not loop on cancel)
+    await waitFor(() => {
+      expect(onUnlockWithBiometric).toHaveBeenCalledTimes(1);
+    });
+
+    // Leaving and returning to the app prompts once again automatically
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'hidden',
+    });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    await waitFor(() => {
+      expect(onUnlockWithBiometric).toHaveBeenCalledTimes(2);
+    });
   });
 });

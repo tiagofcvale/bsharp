@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Fingerprint } from 'lucide-react';
 import type { BiometricResult } from '@/services/biometricLock';
 import type { PinVerifyResult } from '@/services/pinLock';
@@ -24,6 +24,8 @@ export function PinLockScreen({
   const [error, setError] = useState<string | null>(null);
   const [isChecking, setIsChecking] = useState(false);
   const [forgotConfirmOpen, setForgotConfirmOpen] = useState(false);
+  const checkingRef = useRef(false);
+  const promptedWhileVisibleRef = useRef(false);
 
   const isInCooldown = cooldownSecondsRemaining > 0;
 
@@ -55,8 +57,9 @@ export function PinLockScreen({
     }
   };
 
-  const handleBiometricUnlock = async () => {
-    if (!onUnlockWithBiometric || isChecking) return;
+  const handleBiometricUnlock = useCallback(async () => {
+    if (!onUnlockWithBiometric || checkingRef.current) return;
+    checkingRef.current = true;
     setIsChecking(true);
     setError(null);
     try {
@@ -65,9 +68,35 @@ export function PinLockScreen({
         setError(result.error);
       }
     } finally {
+      checkingRef.current = false;
       setIsChecking(false);
     }
-  };
+  }, [onUnlockWithBiometric]);
+
+  // Auto-prompt fingerprint as the primary unlock method on launch and whenever
+  // the user returns to the app (`visibilityState` becomes `'visible'`).
+  useEffect(() => {
+    if (!biometricEnabled || !onUnlockWithBiometric || isInCooldown) {
+      return;
+    }
+
+    const triggerIfVisible = () => {
+      if (document.visibilityState === 'hidden') {
+        promptedWhileVisibleRef.current = false;
+        return;
+      }
+      if (!promptedWhileVisibleRef.current) {
+        promptedWhileVisibleRef.current = true;
+        void handleBiometricUnlock();
+      }
+    };
+
+    triggerIfVisible();
+    document.addEventListener('visibilitychange', triggerIfVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', triggerIfVisible);
+    };
+  }, [biometricEnabled, onUnlockWithBiometric, isInCooldown, handleBiometricUnlock]);
 
   const displayError = isInCooldown
     ? `Too many wrong attempts. Try again in ${cooldownSecondsRemaining}s.`
