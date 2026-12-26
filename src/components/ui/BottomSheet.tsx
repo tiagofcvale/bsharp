@@ -48,7 +48,7 @@ export function BottomSheet({
           animate={{ opacity: 1 }}
           exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0 }}
           transition={{ duration: prefersReducedMotion ? 0 : 0.12 }}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4 dark:bg-black/70"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 backdrop-blur-xs sm:items-center sm:p-4 dark:bg-black/70"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               onClose();
@@ -59,19 +59,19 @@ export function BottomSheet({
             initial={
               prefersReducedMotion
                 ? false
-                : { opacity: 0, y: 12 }
+                : { opacity: 0, scale: 0.96, y: 8 }
             }
-            animate={{ opacity: 1, y: 0 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={
               prefersReducedMotion
                 ? { opacity: 0 }
-                : { opacity: 0, y: 8 }
+                : { opacity: 0, scale: 0.96, y: 8 }
             }
             transition={{
-              duration: prefersReducedMotion ? 0 : 0.14,
+              duration: prefersReducedMotion ? 0 : 0.16,
               ease: EASE_OUT,
             }}
-            className="max-h-[90svh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-neutral-200/80 bg-white p-5 shadow-xl sm:rounded-2xl sm:p-6 dark:border-neutral-800 dark:bg-[#18181b]"
+            className="max-h-[90svh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-neutral-200/80 bg-white p-5 shadow-xl sm:rounded-2xl sm:p-6 dark:border-neutral-800 dark:bg-neutral-950"
           >
             <div className="mb-5 flex items-start justify-between gap-3">
               <div className="min-w-0">

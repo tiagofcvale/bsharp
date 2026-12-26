@@ -3,6 +3,8 @@ import {
   CheckCircle2,
   Download,
   FileSpreadsheet,
+  KeyRound,
+  Lock,
   Moon,
   Pencil,
   Plus,
@@ -36,6 +38,7 @@ import type {
 } from '@/domain/models';
 import { formatCents } from '@/domain/money';
 import { expandRecurringRules } from '@/engine/recurrence';
+import type { PinLockController } from '@/hooks/usePinLock';
 import type { AppTheme } from '@/hooks/useTheme';
 import {
   AnimatedContent,
@@ -45,6 +48,7 @@ import {
   MoneyDisplay,
 } from '@/components/ui';
 import { CsvImportModal } from '@/features/imports';
+import { PinSetupModal, type PinSetupMode } from '@/features/security';
 import { RecurringRuleModal } from './RecurringRuleModal';
 
 export interface SettingsViewProps {
@@ -59,6 +63,7 @@ export interface SettingsViewProps {
   onSetTheme: (theme: AppTheme) => void;
   reducedMotion?: boolean;
   onSetReducedMotion?: (enabled: boolean) => void;
+  pinLock?: PinLockController;
   storageStatus: StoragePersistenceStatus;
   hasExistingData: boolean;
 }
@@ -75,6 +80,7 @@ export function SettingsView({
   onSetTheme,
   reducedMotion = false,
   onSetReducedMotion,
+  pinLock,
   storageStatus,
   hasExistingData,
 }: SettingsViewProps) {
@@ -82,6 +88,7 @@ export function SettingsView({
 
   const [isRuleModalOpen, setIsRuleModalOpen] = useState(false);
   const [isCsvModalOpen, setIsCsvModalOpen] = useState(false);
+  const [pinModalMode, setPinModalMode] = useState<PinSetupMode | null>(null);
   const [editingRule, setEditingRule] = useState<RecurringRule | null>(null);
   const [deletingRule, setDeletingRule] = useState<RecurringRule | null>(null);
 
@@ -394,6 +401,57 @@ export function SettingsView({
             </div>
           )}
 
+          {pinLock && (
+            <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div>
+                <p className="text-xs font-medium text-[var(--text-primary)]">
+                  PIN-Mode
+                </p>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  {pinLock.isEnabled
+                    ? 'Active · Requires your 4–6 digit PIN every time you re-enter B#'
+                    : 'Require a 4–6 digit PIN to protect balances and transactions'}
+                </p>
+              </div>
+              {pinLock.isEnabled ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={pinLock.lockNow}
+                    className="inline-flex h-8 items-center gap-1 rounded-lg bg-[var(--brand-honey)] px-2.5 text-[11px] font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)]"
+                  >
+                    <Lock className="h-3 w-3" aria-hidden="true" />
+                    Lock Now
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPinModalMode('change')}
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 text-[11px] font-medium text-[var(--text-primary)] transition hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+                  >
+                    <KeyRound className="h-3 w-3" aria-hidden="true" />
+                    Change PIN
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPinModalMode('disable')}
+                    className="inline-flex h-8 items-center rounded-lg px-2.5 text-[11px] font-medium text-[var(--status-critical)] transition hover:bg-[#EF4444]/8"
+                  >
+                    Disable
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setPinModalMode('enable')}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--brand-honey)] hover:bg-amber-50/60 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+                >
+                  <Lock className="h-3.5 w-3.5 text-[var(--brand-honey-text)]" aria-hidden="true" />
+                  Use PIN-Mode
+                </button>
+              )}
+            </div>
+          )}
+
           <div className="flex items-center justify-between gap-3 py-3 text-xs">
             <div className="flex items-center gap-2 text-[var(--text-muted)]">
               <ShieldCheck
@@ -530,6 +588,20 @@ export function SettingsView({
           })
         }
       />
+
+      {pinLock && (
+        <PinSetupModal
+          isOpen={pinModalMode !== null}
+          mode={pinModalMode ?? 'enable'}
+          onClose={() => setPinModalMode(null)}
+          onEnablePin={pinLock.enablePin}
+          onChangePin={pinLock.changePin}
+          onDisablePin={pinLock.disablePin}
+          onCompleted={(message) =>
+            setStatusBanner({ tone: 'success', message })
+          }
+        />
+      )}
 
       <ConfirmDialog
         isOpen={deletingRule !== null}

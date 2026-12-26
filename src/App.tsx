@@ -9,10 +9,12 @@ import {
 } from '@/components/layout';
 import { CatalogView } from '@/features/catalog';
 import { ForecastView } from '@/features/forecast';
+import { PinLockScreen } from '@/features/security';
 import { SettingsView } from '@/features/settings';
 import { ShopModeStartModal, ShopModeView } from '@/features/shop-mode';
 import { SimulatorView } from '@/features/simulator';
 import { useBSharpData } from '@/hooks/useBSharpData';
+import { usePinLock } from '@/hooks/usePinLock';
 import { useReducedMotionPreference } from '@/hooks/useReducedMotionPreference';
 import { useTheme } from '@/hooks/useTheme';
 
@@ -54,6 +56,7 @@ export function App() {
   }>({ open: false });
 
   const { theme, setTheme, toggleTheme } = useTheme();
+  const pinLock = usePinLock();
   const state = useBSharpData();
 
   const plannedBaskets = useMemo(
@@ -136,12 +139,25 @@ export function App() {
           onSetTheme={setTheme}
           reducedMotion={reducedMotion}
           onSetReducedMotion={setReducedMotion}
+          pinLock={pinLock}
           storageStatus={state.storageStatus}
           hasExistingData={hasExistingData}
         />
       ),
     },
   ];
+
+  if (pinLock.isEnabled && pinLock.isLocked) {
+    return (
+      <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
+        <PinLockScreen
+          cooldownSecondsRemaining={pinLock.cooldownSecondsRemaining}
+          onUnlock={pinLock.unlockWithPin}
+          onResetApp={pinLock.resetAppAndUnlock}
+        />
+      </MotionConfig>
+    );
+  }
 
   if (isShopViewOpen && state.shopSession.status === 'active') {
     return (
