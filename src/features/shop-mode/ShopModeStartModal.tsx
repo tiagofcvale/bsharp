@@ -23,7 +23,7 @@ export function ShopModeStartModal(props: ShopModeStartModalProps) {
       isOpen={props.isOpen}
       onClose={props.onClose}
       title="Start Live Shop Mode"
-      subtitle="Acompanha o carrinho em loja com impacto em tempo real."
+      subtitle="Track your in-store cart with real-time financial impact."
     >
       {props.isOpen && <ShopModeStartForm {...props} />}
     </BottomSheet>
@@ -106,9 +106,9 @@ function ShopModeStartForm({
 
         {selectedBasket && (
           <p className="mt-1.5 text-xs text-[var(--text-muted)]">
-            Pré-carrega os itens ativos (estimativa{' '}
-            <MoneyDisplay cents={selectedSubtotal} className="font-semibold" />) sem
-            duplicar na previsão.
+            Pre-loads active items (estimated{' '}
+            <MoneyDisplay cents={selectedSubtotal} className="font-semibold" />) without
+            double-counting in your forecast.
           </p>
         )}
       </div>
@@ -119,7 +119,7 @@ function ShopModeStartForm({
         allowNegative={false}
         allowZero={false}
         placeholder="e.g. 50.00"
-        helperText="Avisa aos 85% e acima de 100% do limite definido."
+        helperText="Alerts at 85% and above 100% of your set limit."
         onValueChange={(raw, parsed) => {
           setLimitRaw(raw);
           setLimitCents(parsed);

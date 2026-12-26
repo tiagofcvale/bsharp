@@ -27,7 +27,7 @@ export function ReconcilePurchaseModal(props: ReconcilePurchaseModalProps) {
           ? `Mark "${props.target.name}" as Purchased`
           : 'Confirm Purchase'
       }
-      subtitle="Regista a despesa real e remove-a das simulações pendentes."
+      subtitle="Logs the actual expense and removes it from pending simulations."
     >
       {props.target && <ReconcilePurchaseForm {...props} target={props.target} />}
     </BottomSheet>
@@ -89,7 +89,7 @@ function ReconcilePurchaseForm({
         allowNegative={false}
         allowZero={false}
         autoFocus={true}
-        helperText="Ajusta caso o total no talão seja diferente da estimativa."
+        helperText="Adjust if the receipt total differs from the estimate."
         onValueChange={(raw, parsed) => {
           setAmountRaw(raw);
           setAmountCents(parsed);

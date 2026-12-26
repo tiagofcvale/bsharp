@@ -2,6 +2,7 @@ import { isValidISODate, todayISO, type ISODateString } from '@/domain/dates';
 import type {
   Basket,
   CatalogItem,
+  CsvImportProfile,
   PlannedItem,
   RecurringFrequency,
   RecurringRule,
@@ -12,6 +13,7 @@ import type {
   WalletSettings,
 } from '@/domain/models';
 import { assertIntegerCents, multiplyCents, type Cents } from '@/domain/money';
+import type { NormalizedCsvRow } from '@/engine/csvParser';
 import { calculateBasketSubtotalCents } from '@/engine/forecast';
 import { getCycleKeyForRule } from '@/engine/recurrence';
 import { calculateShopCartTotalCents } from '@/engine/shopMode';
@@ -1315,6 +1317,328 @@ export async function checkoutShopSession(
       await database.shopSession.put(createIdleShopSession(nowIso));
 
       return tx;
+    },
+  );
+}
+
+// ============================================================================
+// Phase 2: CSV Import Profiles & Atomic Batch Reconciliation
+// ============================================================================
+
+export type SaveCsvProfileInput = Omit<
+  CsvImportProfile,
+  'id' | 'createdAt' | 'updatedAt'
+> & { id?: string };
+
+export async function listCsvProfiles(
+  database: BSharpDatabase = db,
+): Promise<CsvImportProfile[]> {
+  return database.csvProfiles.orderBy('name').toArray();
+}
+
+export async function saveCsvProfile(
+  input: SaveCsvProfileInput,
+  database: BSharpDatabase = db,
+): Promise<CsvImportProfile> {
+  const cleanName = input.name.trim();
+  if (!cleanName) {
+    throw new Error('CSV profile name is required.');
+  }
+  if (!Number.isInteger(input.skipRows) || input.skipRows < 0) {
+    throw new RangeError('skipRows must be a non-negative integer.');
+  }
+  if (!Number.isInteger(input.dateColumn) || input.dateColumn < 0) {
+    throw new RangeError('dateColumn must be a non-negative integer.');
+  }
+  if (!Number.isInteger(input.descriptionColumn) || input.descriptionColumn < 0) {
+    throw new RangeError('descriptionColumn must be a non-negative integer.');
+  }
+  if (input.amountMode === 'signed') {
+    if (
+      input.amountColumn === undefined ||
+      !Number.isInteger(input.amountColumn) ||
+      input.amountColumn < 0
+    ) {
+      throw new RangeError('Signed amount mode requires a valid amountColumn.');
+    }
+  } else if (
+    input.debitColumn === undefined ||
+    input.creditColumn === undefined ||
+    !Number.isInteger(input.debitColumn) ||
+    !Number.isInteger(input.creditColumn) ||
+    input.debitColumn < 0 ||
+    input.creditColumn < 0
+  ) {
+    throw new RangeError('Split amount mode requires valid debitColumn and creditColumn.');
+  }
+
+  const nowIso = new Date().toISOString();
+  const existing = input.id ? await database.csvProfiles.get(input.id) : undefined;
+
+  const profile: CsvImportProfile = {
+    id: existing?.id ?? input.id ?? generateId('csvp'),
+    name: cleanName,
+    delimiter: input.delimiter,
+    hasHeader: input.hasHeader,
+    skipRows: input.skipRows,
+    dateColumn: input.dateColumn,
+    dateFormat: input.dateFormat,
+    descriptionColumn: input.descriptionColumn,
+    amountMode: input.amountMode,
+    amountColumn: input.amountMode === 'signed' ? input.amountColumn : undefined,
+    debitColumn: input.amountMode === 'split' ? input.debitColumn : undefined,
+    creditColumn: input.amountMode === 'split' ? input.creditColumn : undefined,
+    decimalSeparator: input.decimalSeparator,
+    categoryColumn: input.categoryColumn,
+    createdAt: existing?.createdAt ?? nowIso,
+    updatedAt: nowIso,
+  };
+
+  await database.csvProfiles.put(profile);
+  return profile;
+}
+
+export async function deleteCsvProfile(
+  id: string,
+  database: BSharpDatabase = db,
+): Promise<void> {
+  await database.csvProfiles.delete(id);
+}
+
+export type CsvImportDecision =
+  | { action: 'skip'; row: NormalizedCsvRow }
+  | { action: 'import-new'; row: NormalizedCsvRow; category?: string }
+  | {
+      action: 'settle-recurring';
+      row: NormalizedCsvRow;
+      ruleId: string;
+      occurrenceDate: ISODateString;
+    }
+  | { action: 'complete-basket'; row: NormalizedCsvRow; basketId: string }
+  | { action: 'purchase-planned-item'; row: NormalizedCsvRow; itemId: string };
+
+export interface CommitCsvImportOptions {
+  /**
+   * When `true`, updates `wallet.currentBalanceCents` by the net delta of all
+   * imported/reconciled transactions. When `false`, imports historically without
+   * changing the current wallet balance.
+   */
+  applyToWalletBalance: boolean;
+  importBatchId?: string;
+}
+
+export interface CommitCsvImportResult {
+  importBatchId: string;
+  importedNewCount: number;
+  settledRecurringCount: number;
+  completedBasketsCount: number;
+  purchasedPlannedItemsCount: number;
+  skippedCount: number;
+  netBalanceDeltaCents: Cents;
+  appliedToWalletBalance: boolean;
+  createdTransactionIds: string[];
+}
+
+/**
+ * Atomically executes all user-approved CSV import and reconciliation decisions
+ * inside a single IndexedDB read-write transaction (Phase 2 — Step 4).
+ */
+export async function commitCsvImportBatch(
+  decisions: readonly CsvImportDecision[],
+  options: CommitCsvImportOptions,
+  database: BSharpDatabase = db,
+): Promise<CommitCsvImportResult> {
+  const nowIso = new Date().toISOString();
+  const importBatchId = options.importBatchId ?? generateId('batch');
+
+  return database.transaction(
+    'rw',
+    [
+      database.wallet,
+      database.transactions,
+      database.recurringRules,
+      database.baskets,
+      database.plannedItems,
+    ],
+    async () => {
+      let importedNewCount = 0;
+      let settledRecurringCount = 0;
+      let completedBasketsCount = 0;
+      let purchasedPlannedItemsCount = 0;
+      let skippedCount = 0;
+      let netBalanceDeltaCents: Cents = 0;
+      const createdTransactionIds: string[] = [];
+
+      for (const decision of decisions) {
+        if (decision.action === 'skip') {
+          skippedCount += 1;
+          continue;
+        }
+
+        const { row } = decision;
+        assertIntegerCents(row.amountCents, 'csvRow.amountCents');
+        if (row.amountCents <= 0) {
+          throw new RangeError('Imported transaction amount must be greater than zero.');
+        }
+        if (!isValidISODate(row.date)) {
+          throw new RangeError(`Invalid imported transaction date: "${row.date}"`);
+        }
+
+        if (decision.action === 'import-new') {
+          const tx: Transaction = {
+            id: generateId('tx'),
+            type: row.type,
+            amountCents: row.amountCents,
+            date: row.date,
+            description:
+              row.description.trim() ||
+              (row.type === 'income' ? 'Imported Income' : 'Imported Expense'),
+            category: decision.category?.trim() || row.category || undefined,
+            source: 'csv-import',
+            externalHash: row.externalHash,
+            importBatchId,
+            createdAt: nowIso,
+          };
+          await database.transactions.add(tx);
+          createdTransactionIds.push(tx.id);
+          netBalanceDeltaCents += getTransactionBalanceEffectCents(tx);
+          importedNewCount += 1;
+          continue;
+        }
+
+        if (decision.action === 'settle-recurring') {
+          const rule = await database.recurringRules.get(decision.ruleId);
+          if (!rule) {
+            throw new Error(`Recurring rule not found: ${decision.ruleId}`);
+          }
+          const cycleKey = getCycleKeyForRule(rule, decision.occurrenceDate);
+          if (!rule.settledCycles.includes(cycleKey)) {
+            await database.recurringRules.put({
+              ...rule,
+              settledCycles: [...rule.settledCycles, cycleKey],
+              updatedAt: nowIso,
+            });
+          }
+
+          const tx: Transaction = {
+            id: generateId('tx'),
+            type: row.type,
+            amountCents: row.amountCents,
+            date: row.date,
+            description: row.description.trim() || rule.title,
+            category: row.category || 'Recurring',
+            source: 'csv-import',
+            externalHash: row.externalHash,
+            importBatchId,
+            createdAt: nowIso,
+          };
+          await database.transactions.add(tx);
+          createdTransactionIds.push(tx.id);
+          netBalanceDeltaCents += getTransactionBalanceEffectCents(tx);
+          settledRecurringCount += 1;
+          continue;
+        }
+
+        if (decision.action === 'complete-basket') {
+          const basket = await database.baskets.get(decision.basketId);
+          if (!basket) {
+            throw new Error(`Basket not found: ${decision.basketId}`);
+          }
+          if (basket.status !== 'completed') {
+            await database.baskets.put({
+              ...basket,
+              status: 'completed',
+              completedAt: nowIso,
+              updatedAt: nowIso,
+            });
+            const basketItems = await database.plannedItems
+              .where('basketId')
+              .equals(basket.id)
+              .toArray();
+            for (const item of basketItems) {
+              if (item.status === 'planned' && item.active) {
+                await database.plannedItems.put({
+                  ...item,
+                  status: 'purchased',
+                  purchasedAt: nowIso,
+                  updatedAt: nowIso,
+                });
+              }
+            }
+          }
+
+          const tx: Transaction = {
+            id: generateId('tx'),
+            type: 'expense',
+            amountCents: row.amountCents,
+            date: row.date,
+            description: row.description.trim() || basket.name,
+            category: row.category || 'Groceries',
+            source: 'csv-import',
+            externalHash: row.externalHash,
+            importBatchId,
+            createdAt: nowIso,
+          };
+          await database.transactions.add(tx);
+          createdTransactionIds.push(tx.id);
+          netBalanceDeltaCents += getTransactionBalanceEffectCents(tx);
+          completedBasketsCount += 1;
+          continue;
+        }
+
+        if (decision.action === 'purchase-planned-item') {
+          const item = await database.plannedItems.get(decision.itemId);
+          if (!item) {
+            throw new Error(`Planned item not found: ${decision.itemId}`);
+          }
+          if (item.status !== 'purchased') {
+            await database.plannedItems.put({
+              ...item,
+              status: 'purchased',
+              purchasedAt: nowIso,
+              updatedAt: nowIso,
+            });
+          }
+
+          const tx: Transaction = {
+            id: generateId('tx'),
+            type: 'expense',
+            amountCents: row.amountCents,
+            date: row.date,
+            description: row.description.trim() || item.name,
+            category: row.category || 'Planned Purchase',
+            source: 'csv-import',
+            externalHash: row.externalHash,
+            importBatchId,
+            createdAt: nowIso,
+          };
+          await database.transactions.add(tx);
+          createdTransactionIds.push(tx.id);
+          netBalanceDeltaCents += getTransactionBalanceEffectCents(tx);
+          purchasedPlannedItemsCount += 1;
+        }
+      }
+
+      if (options.applyToWalletBalance && netBalanceDeltaCents !== 0) {
+        const wallet = (await database.wallet.get('primary')) ?? createDefaultWallet(nowIso);
+        await database.wallet.put({
+          ...wallet,
+          currentBalanceCents: wallet.currentBalanceCents + netBalanceDeltaCents,
+          updatedAt: nowIso,
+        });
+      }
+
+      return {
+        importBatchId,
+        importedNewCount,
+        settledRecurringCount,
+        completedBasketsCount,
+        purchasedPlannedItemsCount,
+        skippedCount,
+        netBalanceDeltaCents,
+        appliedToWalletBalance: options.applyToWalletBalance,
+        createdTransactionIds,
+      };
     },
   );
 }

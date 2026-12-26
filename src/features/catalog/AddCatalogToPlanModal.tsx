@@ -21,7 +21,7 @@ export function AddCatalogToPlanModal(props: AddCatalogToPlanModalProps) {
       isOpen={props.item !== null}
       onClose={props.onClose}
       title={props.item ? `Add "${props.item.name}" to Simulator` : 'Add to Simulator'}
-      subtitle="Simula o impacto desta compra no teu saldo previsto."
+      subtitle="Simulate the impact of this purchase on your projected balance."
     >
       {props.item && <AddCatalogToPlanForm {...props} item={props.item} />}
     </BottomSheet>

@@ -49,7 +49,7 @@ export function CatalogItemModal(props: CatalogItemModalProps) {
       isOpen={props.isOpen}
       onClose={props.onClose}
       title={title}
-      subtitle="Guardado localmente com histórico de preços."
+      subtitle="Saved locally with price history."
     >
       {props.isOpen && <CatalogItemForm {...props} />}
     </BottomSheet>
@@ -246,7 +246,7 @@ function CatalogItemForm({
           htmlFor="cat-barcode"
           className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
         >
-          Código EAN
+          EAN Barcode
         </label>
         <input
           id="cat-barcode"

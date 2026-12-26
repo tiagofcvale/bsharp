@@ -42,9 +42,9 @@ export interface ForecastViewProps {
 }
 
 const HORIZON_OPTIONS: ReadonlyArray<{ preset: HorizonPreset; label: string }> = [
-  { preset: '7d', label: '7 dias' },
-  { preset: '14d', label: '14 dias' },
-  { preset: '30d', label: '30 dias' },
+  { preset: '7d', label: '7 days' },
+  { preset: '14d', label: '14 days' },
+  { preset: '30d', label: '30 days' },
   { preset: 'custom', label: 'Custom' },
 ];
 
@@ -113,7 +113,7 @@ export function ForecastView({
 
   return (
     <div className="space-y-8">
-      {/* Single Focal Block: Saldo atual + Safe-to-Spend */}
+      {/* Single Focal Block: Current balance + Safe-to-Spend */}
       <section className="relative overflow-hidden rounded-2xl border border-amber-200/70 bg-[#FEF8E2]/80 p-5 dark:border-neutral-800 dark:bg-neutral-900/60">
         <HoneycombPattern />
 
@@ -121,7 +121,7 @@ export function ForecastView({
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium text-[var(--text-muted)]">
-                Saldo atual
+                Current balance
               </span>
               <button
                 type="button"
@@ -130,14 +130,14 @@ export function ForecastView({
                 className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-muted)] transition hover:bg-neutral-200/60 hover:text-[var(--text-primary)] dark:hover:bg-neutral-800"
               >
                 <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
-                Editar
+                Edit
               </button>
             </div>
             <p className="mt-1 text-3xl font-bold tracking-tight">
               <CountUpMoney cents={wallet.currentBalanceCents} />
             </p>
             <p className="mt-1 text-xs text-[var(--text-muted)]">
-              Reserva:{' '}
+              Reserve:{' '}
               <MoneyDisplay
                 cents={wallet.safetyBufferCents}
                 className="font-medium text-[var(--text-primary)]"
@@ -165,7 +165,7 @@ export function ForecastView({
                 className="relative inline-flex h-10 items-center gap-1.5 rounded-[10.5px] bg-[var(--brand-honey)] px-3.5 text-xs font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)]"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
-                Transação
+                Transaction
               </button>
             </div>
           </div>
@@ -176,7 +176,7 @@ export function ForecastView({
           const statusTheme = SAFE_TO_SPEND_THEME[forecast.riskLevel];
           const fillPercent = computeBufferFillPercent(forecast, wallet);
           const horizonText =
-            forecast.dayCount === 1 ? '1 dia' : `${forecast.dayCount} dias`;
+            forecast.dayCount === 1 ? '1 day' : `${forecast.dayCount} days`;
 
           return (
             <div className="relative mt-5 border-t border-neutral-200/70 pt-4 dark:border-neutral-800/70">
@@ -208,13 +208,13 @@ export function ForecastView({
                     mono={false}
                     className="font-medium"
                   />
-                  /dia
+                  /day
                 </span>
               </div>
 
               <div
                 role="progressbar"
-                aria-label="Folga face à reserva"
+                aria-label="Headroom above reserve"
                 aria-valuenow={fillPercent}
                 aria-valuemin={0}
                 aria-valuemax={100}
@@ -300,7 +300,7 @@ export function ForecastView({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div
             role="group"
-            aria-label="Horizonte de previsão"
+            aria-label="Forecast horizon"
             className="inline-grid w-full grid-cols-4 rounded-xl bg-amber-100/60 p-1 sm:w-auto dark:bg-neutral-900"
           >
             {HORIZON_OPTIONS.map(({ preset, label }) => {
@@ -330,7 +330,7 @@ export function ForecastView({
               htmlFor="custom-horizon-end"
               className="text-xs font-medium text-[var(--text-muted)]"
             >
-              Até:
+              Until:
             </label>
             <input
               id="custom-horizon-end"
@@ -356,7 +356,7 @@ export function ForecastView({
         {/* Discreet Minimum & Ending Balance summary line */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-3 text-xs text-[var(--text-muted)] dark:border-neutral-800/60">
           <div className="flex items-center gap-1.5">
-            <span>Mínimo:</span>
+            <span>Lowest:</span>
             <MoneyDisplay
               cents={forecast.lowestBalanceCents}
               tone={
@@ -373,7 +373,7 @@ export function ForecastView({
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span>Final:</span>
+            <span>Ending:</span>
             <MoneyDisplay
               cents={forecast.endingBalanceCents}
               className="font-semibold"
@@ -386,7 +386,7 @@ export function ForecastView({
       <section>
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-            Transações recentes
+            Recent transactions
           </h2>
           <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
             {transactions.length}
@@ -397,8 +397,8 @@ export function ForecastView({
           <div className="mt-2">
             <BeeEmptyState
               compact
-              title="Sem transações registadas"
-              message="Adiciona uma despesa ou receita para começar a acompanhar o teu fluxo de caixa."
+              title="No transactions recorded"
+              message="Add an expense or income entry to start tracking your cash flow."
             />
           </div>
         ) : (

@@ -1,11 +1,14 @@
 import {
+  BACKUP_SCHEMA_VERSION,
   buildBackupFilename,
   createBackupEnvelope,
   parseAndValidateBackupJson,
   serializeBackupEnvelope,
   validateBackupPayload,
 } from '@/db/backup';
+import { BSharpDatabase } from '@/db/database';
 import { buildDemoSnapshot } from '@/db/demoData';
+import type { CsvImportProfile } from '@/domain/models';
 import {
   buildUpdatedCatalogRecord,
   getTransactionBalanceEffectCents,
@@ -22,13 +25,14 @@ describe('db/backup, demoData & pure repository transitions (Phase 3)', () => {
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
       expect(parsed.envelope.app).toBe('bsharp');
-      expect(parsed.envelope.schemaVersion).toBe(1);
+      expect(parsed.envelope.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
       expect(parsed.envelope.data.catalogItems.length).toBeGreaterThanOrEqual(6);
       expect(parsed.envelope.data.wallet.currentBalanceCents).toBe(64500);
+      expect(parsed.envelope.data.csvProfiles).toEqual([]);
     }
 
     const filename = buildBackupFilename(new Date('2026-12-24T16:05:09.000Z'));
-    expect(filename).toBe('bsharp-backup-v1-2026-12-24T16-05-09.json');
+    expect(filename).toBe('bsharp-backup-v2-2026-12-24T16-05-09.json');
   });
 
   it('produces an insightful 14-day forecast from Demo Mode data including What-If sensitivity', () => {
@@ -81,6 +85,121 @@ describe('db/backup, demoData & pure repository transitions (Phase 3)', () => {
     });
     const res = validateBackupPayload(floatCorrupted);
     expect(res.ok).toBe(false);
+  });
+
+  it('migrates legacy schemaVersion 1 backups cleanly to v2 with empty csvProfiles', () => {
+    const demo = buildDemoSnapshot('2026-12-24');
+    const legacyData = {
+      wallet: demo.wallet,
+      transactions: demo.transactions,
+      recurringRules: demo.recurringRules,
+      catalogItems: demo.catalogItems,
+      baskets: demo.baskets,
+      plannedItems: demo.plannedItems,
+      shopSession: demo.shopSession,
+    };
+
+    const legacyV1Payload = {
+      app: 'bsharp',
+      schemaVersion: 1,
+      exportedAt: '2026-12-24T10:00:00.000Z',
+      data: legacyData,
+    };
+
+    const validated = validateBackupPayload(legacyV1Payload);
+    expect(validated.ok).toBe(true);
+    if (validated.ok) {
+      expect(validated.envelope.schemaVersion).toBe(2);
+      expect(validated.envelope.data.csvProfiles).toEqual([]);
+      expect(validated.envelope.data.transactions).toHaveLength(demo.transactions.length);
+    }
+  });
+
+  it('validates v2 backups containing csvProfiles and csv-import/receipt-import transactions', () => {
+    const demo = buildDemoSnapshot('2026-12-24');
+    const signedProfile: CsvImportProfile = {
+      id: 'csv-prof-eu',
+      name: 'Generic EU Bank',
+      delimiter: ';',
+      hasHeader: true,
+      skipRows: 0,
+      dateColumn: 0,
+      dateFormat: 'DD/MM/YYYY',
+      descriptionColumn: 1,
+      amountMode: 'signed',
+      amountColumn: 2,
+      decimalSeparator: ',',
+      createdAt: '2026-12-24T10:00:00.000Z',
+      updatedAt: '2026-12-24T10:00:00.000Z',
+    };
+    const splitProfile: CsvImportProfile = {
+      id: 'csv-prof-split',
+      name: 'Split Debit/Credit Bank',
+      delimiter: ',',
+      hasHeader: true,
+      skipRows: 1,
+      dateColumn: 0,
+      dateFormat: 'YYYY-MM-DD',
+      descriptionColumn: 2,
+      amountMode: 'split',
+      debitColumn: 3,
+      creditColumn: 4,
+      decimalSeparator: '.',
+      categoryColumn: 5,
+      createdAt: '2026-12-24T10:00:00.000Z',
+      updatedAt: '2026-12-24T10:00:00.000Z',
+    };
+
+    const snapshot = {
+      ...demo,
+      csvProfiles: [signedProfile, splitProfile],
+      transactions: [
+        ...demo.transactions,
+        {
+          id: 'tx-csv-1',
+          type: 'expense' as const,
+          amountCents: 1895,
+          date: '2026-12-23',
+          description: 'Supermarket Card Payment',
+          source: 'csv-import' as const,
+          externalHash: 'fnv1a-abc123',
+          importBatchId: 'batch-001',
+          createdAt: '2026-12-24T10:00:00.000Z',
+        },
+        {
+          id: 'tx-rcpt-1',
+          type: 'expense' as const,
+          amountCents: 940,
+          date: '2026-12-24',
+          description: 'Bakery Receipt',
+          source: 'receipt-import' as const,
+          createdAt: '2026-12-24T10:05:00.000Z',
+        },
+      ],
+    };
+
+    const json = serializeBackupEnvelope(snapshot, '2026-12-24T12:00:00.000Z');
+    const parsed = parseAndValidateBackupJson(json);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.envelope.data.csvProfiles).toHaveLength(2);
+      expect(parsed.envelope.data.transactions.at(-2)?.externalHash).toBe('fnv1a-abc123');
+    }
+
+    // Rejects invalid csvProfile (missing amountColumn in signed mode)
+    const invalidProfileEnvelope = createBackupEnvelope({
+      ...demo,
+      csvProfiles: [{ ...signedProfile, amountColumn: undefined }],
+    });
+    expect(validateBackupPayload(invalidProfileEnvelope).ok).toBe(false);
+  });
+
+  it('defines Dexie schema v2 with csvProfiles table and externalHash index on transactions', () => {
+    const testDb = new BSharpDatabase('BSharpSchemaV2TestDB');
+    expect(testDb.verno).toBe(2);
+    expect(testDb.tables.map((t) => t.name)).toContain('csvProfiles');
+    const txSchema = testDb.table('transactions').schema;
+    expect(txSchema.indexes.map((idx) => idx.name)).toContain('externalHash');
   });
 
   it('appends catalog priceHistory only on creation or actual price change (US-06)', () => {

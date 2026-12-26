@@ -20,7 +20,9 @@ export type TransactionSource =
   | 'recurring'
   | 'planned-item'
   | 'basket'
-  | 'shop-mode';
+  | 'shop-mode'
+  | 'csv-import'
+  | 'receipt-import';
 
 export interface Transaction {
   id: string;
@@ -34,6 +36,10 @@ export interface Transaction {
   description: string;
   category?: string;
   source: TransactionSource;
+  /** Deterministic fingerprint for deduplicating imported bank statement rows. */
+  externalHash?: string;
+  /** Optional batch identifier grouping transactions created in a single import run. */
+  importBatchId?: string;
   createdAt: string;
 }
 
@@ -129,4 +135,50 @@ export interface ShopSession {
   items: ShopCartItem[];
   startedAt?: string;
   updatedAt: string;
+}
+
+export type CsvDelimiter = ',' | ';' | '\t';
+
+export type CsvDateFormat = 'YYYY-MM-DD' | 'DD/MM/YYYY' | 'DD-MM-YYYY' | 'MM/DD/YYYY';
+
+export type CsvAmountMode = 'signed' | 'split';
+
+export type CsvDecimalSeparator = '.' | ',';
+
+export interface CsvImportProfile {
+  id: string;
+  name: string;
+  delimiter: CsvDelimiter;
+  hasHeader: boolean;
+  /** Number of leading metadata/blank rows to skip before header or data. */
+  skipRows: number;
+  /** 0-based column index for the transaction date. */
+  dateColumn: number;
+  dateFormat: CsvDateFormat;
+  /** 0-based column index for the transaction description/merchant. */
+  descriptionColumn: number;
+  amountMode: CsvAmountMode;
+  /** 0-based column index for signed amount (used when `amountMode === 'signed'`). */
+  amountColumn?: number;
+  /** 0-based column index for debit/expense amount (used when `amountMode === 'split'`). */
+  debitColumn?: number;
+  /** 0-based column index for credit/income amount (used when `amountMode === 'split'`). */
+  creditColumn?: number;
+  decimalSeparator: CsvDecimalSeparator;
+  /** Optional 0-based column index for category. */
+  categoryColumn?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ReceiptMatchConfidence = 'high' | 'medium' | 'low';
+
+export interface ReceiptLineDraft {
+  rawText: string;
+  name: string;
+  quantity: number;
+  unitPriceCents: Cents;
+  lineTotalCents: Cents;
+  matchedCatalogItemId?: string;
+  confidence: ReceiptMatchConfidence;
 }

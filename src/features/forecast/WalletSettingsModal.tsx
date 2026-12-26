@@ -19,7 +19,7 @@ export function WalletSettingsModal(props: WalletSettingsModalProps) {
       isOpen={props.isOpen}
       onClose={props.onClose}
       title="Wallet & Safety Buffer"
-      subtitle="Ajusta o saldo atual e o valor mínimo de reserva."
+      subtitle="Adjust your current balance and minimum safety reserve."
     >
       {props.isOpen && <WalletSettingsForm {...props} />}
     </BottomSheet>
@@ -80,7 +80,7 @@ function WalletSettingsForm({ onClose, wallet }: WalletSettingsModalProps) {
   return (
     <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
       <CurrencyInput
-        label="Saldo atual"
+        label="Current balance"
         value={balanceRaw}
         allowNegative={true}
         allowZero={true}
@@ -98,12 +98,12 @@ function WalletSettingsForm({ onClose, wallet }: WalletSettingsModalProps) {
             htmlFor="balance-adj-note"
             className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
           >
-            Nota do ajuste (opcional)
+            Adjustment note (optional)
           </label>
           <input
             id="balance-adj-note"
             type="text"
-            placeholder="e.g. Saldo inicial / Reconciliação"
+            placeholder="e.g. Opening balance / Reconciliation"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             className={INPUT_CLASS}
@@ -112,11 +112,11 @@ function WalletSettingsForm({ onClose, wallet }: WalletSettingsModalProps) {
       )}
 
       <CurrencyInput
-        label="Reserva"
+        label="Reserve"
         value={bufferRaw}
         allowNegative={false}
         allowZero={true}
-        helperText="Saldo mínimo que pretendes proteger em qualquer horizonte."
+        helperText="Minimum balance you want to protect across any horizon."
         onValueChange={(raw, parsed) => {
           setBufferRaw(raw);
           setBufferCents(parsed);

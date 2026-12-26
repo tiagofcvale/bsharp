@@ -33,7 +33,7 @@ function BarcodeScannerDialog({
   onClose,
   onDetected,
   title = 'Scan Product Barcode',
-  subtitle = 'Aponta a câmara para o código EAN ou escreve abaixo.',
+  subtitle = 'Point the camera at an EAN barcode or type it below.',
   createReader = createRetailBarcodeReader,
 }: BarcodeScannerModalProps) {
   const prefersReducedMotion = useReducedMotion();
@@ -285,7 +285,7 @@ function BarcodeScannerDialog({
 
           {cameraState === 'starting' && !isConfirmed && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center text-neutral-200">
-              <BeeLoader label="A iniciar câmara…" className="text-neutral-200" />
+              <BeeLoader label="Starting camera…" className="text-neutral-200" />
             </div>
           )}
 
@@ -309,7 +309,7 @@ function BarcodeScannerDialog({
                 animate={{ opacity: [0, 1, 1, 0.85], scale: [0.72, 1.06, 1] }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.32, ease: 'easeOut' }}
-                aria-label="Código lido"
+                aria-label="Barcode scanned"
                 className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/45"
               >
                 <svg viewBox="0 0 80 80" className="h-18 w-18" fill="none">
@@ -347,7 +347,7 @@ function BarcodeScannerDialog({
             htmlFor="manual-barcode-input"
             className="mb-1.5 block text-xs font-medium text-neutral-400"
           >
-            Código EAN
+            EAN Barcode
           </label>
           <div className="flex gap-2">
             <input
@@ -369,7 +369,7 @@ function BarcodeScannerDialog({
               className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#F59E0B] px-4 text-xs font-bold text-[#111111] transition hover:bg-[#FBBF24] disabled:opacity-60"
             >
               <Search className="h-3.5 w-3.5" aria-hidden="true" />
-              Pesquisar
+              Search
             </button>
           </div>
           {manualError && (

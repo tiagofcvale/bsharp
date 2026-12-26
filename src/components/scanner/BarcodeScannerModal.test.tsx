@@ -18,8 +18,8 @@ describe('BarcodeScannerModal (US-05)', () => {
       await screen.findByText(/Camera is unavailable on this device/i),
     ).toBeInTheDocument();
 
-    const input = screen.getByLabelText(/Código EAN/i);
-    const submitBtn = screen.getByRole('button', { name: /Pesquisar/i });
+    const input = screen.getByLabelText(/EAN Barcode/i);
+    const submitBtn = screen.getByRole('button', { name: /Search/i });
 
     // Rejects invalid short barcode
     fireEvent.change(input, { target: { value: '123' } });

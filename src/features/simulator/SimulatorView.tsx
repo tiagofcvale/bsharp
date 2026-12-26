@@ -141,7 +141,7 @@ export function SimulatorView({
         <div className="relative mt-3.5 grid grid-cols-3 divide-x divide-neutral-200/70 dark:divide-neutral-800/70">
           <div className="pr-3">
             <span className="block text-[11px] font-medium text-[var(--text-muted)]">
-              Simulado
+              Simulated
             </span>
             <CountUpMoney
               cents={forecast.activeSimulatedTotalCents}
@@ -152,7 +152,7 @@ export function SimulatorView({
 
           <div className="px-3">
             <span className="block text-[11px] font-medium text-[var(--text-muted)]">
-              Mínimo
+              Lowest
             </span>
             <CountUpMoney
               cents={forecast.lowestBalanceCents}
@@ -264,7 +264,7 @@ export function SimulatorView({
               <div className="mt-2">
                 <BeeEmptyState
                   compact
-                  message="Cesto vazio. Adiciona um item abaixo para simular o custo."
+                  message="Empty basket. Add an item below to simulate the cost."
                 />
               </div>
             ) : (
@@ -404,8 +404,8 @@ export function SimulatorView({
           <div className="mt-2">
             <BeeEmptyState
               compact
-              title="Sem compras planeadas"
-              message="Cria um cesto ou adiciona um item para testar o impacto antes de comprar."
+              title="No planned purchases"
+              message="Create a basket or add an item to test its impact before buying."
             />
           </div>
         ) : (
@@ -446,7 +446,7 @@ export function SimulatorView({
                       <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
                         {item.scheduledDate} · {item.quantity} ×{' '}
                         <MoneyDisplay cents={item.unitPriceCents} />
-                        {isPurchased ? ' · Comprado' : ''}
+                        {isPurchased ? ' · Purchased' : ''}
                       </span>
                     </span>
                   </label>

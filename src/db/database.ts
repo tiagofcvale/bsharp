@@ -2,6 +2,7 @@ import Dexie, { type EntityTable } from 'dexie';
 import type {
   Basket,
   CatalogItem,
+  CsvImportProfile,
   PlannedItem,
   RecurringRule,
   ShopSession,
@@ -17,6 +18,7 @@ export class BSharpDatabase extends Dexie {
   baskets!: EntityTable<Basket, 'id'>;
   plannedItems!: EntityTable<PlannedItem, 'id'>;
   shopSession!: EntityTable<ShopSession, 'id'>;
+  csvProfiles!: EntityTable<CsvImportProfile, 'id'>;
 
   constructor(name = 'BSharpDB') {
     super(name);
@@ -29,6 +31,17 @@ export class BSharpDatabase extends Dexie {
       baskets: '&id, targetDate, status, active',
       plannedItems: '&id, basketId, catalogItemId, scheduledDate, status, active',
       shopSession: '&id',
+    });
+
+    this.version(2).stores({
+      wallet: '&id',
+      transactions: '&id, date, type, source, externalHash, createdAt',
+      recurringRules: '&id, frequency, active, type',
+      catalogItems: '&id, barcode, name, category, updatedAt',
+      baskets: '&id, targetDate, status, active',
+      plannedItems: '&id, basketId, catalogItemId, scheduledDate, status, active',
+      shopSession: '&id',
+      csvProfiles: '&id, name',
     });
   }
 }

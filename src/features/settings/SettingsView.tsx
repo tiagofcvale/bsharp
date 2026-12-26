@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   CheckCircle2,
   Download,
+  FileSpreadsheet,
   Moon,
   Pencil,
   Plus,
@@ -26,7 +27,13 @@ import {
   type StoragePersistenceStatus,
 } from '@/db';
 import { WEEKDAY_NAMES, type ISODateString } from '@/domain/dates';
-import type { RecurringRule } from '@/domain/models';
+import type {
+  Basket,
+  CsvImportProfile,
+  PlannedItem,
+  RecurringRule,
+  Transaction,
+} from '@/domain/models';
 import { formatCents } from '@/domain/money';
 import { expandRecurringRules } from '@/engine/recurrence';
 import type { AppTheme } from '@/hooks/useTheme';
@@ -37,12 +44,17 @@ import {
   HexSwitch,
   MoneyDisplay,
 } from '@/components/ui';
+import { CsvImportModal } from '@/features/imports';
 import { RecurringRuleModal } from './RecurringRuleModal';
 
 export interface SettingsViewProps {
   today: ISODateString;
   horizonEndDate: ISODateString;
   recurringRules: readonly RecurringRule[];
+  transactions?: readonly Transaction[];
+  baskets?: readonly Basket[];
+  plannedItems?: readonly PlannedItem[];
+  csvProfiles?: readonly CsvImportProfile[];
   theme: AppTheme;
   onSetTheme: (theme: AppTheme) => void;
   reducedMotion?: boolean;
@@ -55,6 +67,10 @@ export function SettingsView({
   today,
   horizonEndDate,
   recurringRules,
+  transactions = [],
+  baskets = [],
+  plannedItems = [],
+  csvProfiles = [],
   theme,
   onSetTheme,
   reducedMotion = false,
@@ -65,6 +81,7 @@ export function SettingsView({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [isRuleModalOpen, setIsRuleModalOpen] = useState(false);
+  const [isCsvModalOpen, setIsCsvModalOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<RecurringRule | null>(null);
   const [deletingRule, setDeletingRule] = useState<RecurringRule | null>(null);
 
@@ -155,7 +172,7 @@ export function SettingsView({
               Recurring Commitments
             </h2>
             <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-              Despesas fixas e receitas projetadas automaticamente.
+              Fixed expenses and income automatically projected into your forecast.
             </p>
           </div>
           <button
@@ -175,8 +192,8 @@ export function SettingsView({
           <div className="mt-2">
             <BeeEmptyState
               compact
-              title="Sem regras recorrentes"
-              message="Adiciona o teu salário, renda ou despesas fixas para prever automaticamente o saldo."
+              title="No recurring rules"
+              message="Add your salary, rent, or fixed bills to project your balance automatically."
             />
           </div>
         ) : (
@@ -184,8 +201,8 @@ export function SettingsView({
             {recurringRules.map((rule, idx) => {
               const scheduleText =
                 rule.frequency === 'monthly'
-                  ? `Mensal · Dia ${rule.dayOfMonth ?? 1}`
-                  : `Semanal · ${WEEKDAY_NAMES[rule.dayOfWeek ?? 0]}`;
+                  ? `Monthly · Day ${rule.dayOfMonth ?? 1}`
+                  : `Weekly · ${WEEKDAY_NAMES[rule.dayOfWeek ?? 0]}`;
               return (
                 <AnimatedContent
                   key={rule.id}
@@ -266,7 +283,7 @@ export function SettingsView({
               Occurrences in Active Horizon
             </h3>
             <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-              até {horizonEndDate}
+              until {horizonEndDate}
             </span>
           </div>
           <ul className="mt-2 divide-y divide-neutral-100 dark:divide-neutral-800/60">
@@ -324,9 +341,9 @@ export function SettingsView({
         <div className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800/60">
           <div className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div>
-              <p className="text-xs font-medium text-[var(--text-primary)]">Tema</p>
+              <p className="text-xs font-medium text-[var(--text-primary)]">Theme</p>
               <p className="text-[11px] text-[var(--text-muted)]">
-                Beeswax Light ou Charcoal Dark
+                Beeswax Light or Charcoal Dark
               </p>
             </div>
             <div className="inline-grid grid-cols-2 rounded-xl bg-amber-100/60 p-1 dark:bg-neutral-900">
@@ -363,16 +380,16 @@ export function SettingsView({
             <div className="flex items-center justify-between gap-3 py-3">
               <div>
                 <p className="text-xs font-medium text-[var(--text-primary)]">
-                  Reduzir animações
+                  Reduce animations
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)]">
-                  Transições instantâneas para maior fluidez e acessibilidade
+                  Instant transitions for smoother performance and accessibility
                 </p>
               </div>
               <HexSwitch
                 checked={reducedMotion}
                 onChange={onSetReducedMotion}
-                ariaLabel="Reduzir animações"
+                ariaLabel="Reduce animations"
               />
             </div>
           )}
@@ -383,7 +400,7 @@ export function SettingsView({
                 className="h-4 w-4 shrink-0 text-[var(--status-safe)]"
                 aria-hidden="true"
               />
-              <span>IndexedDB local</span>
+              <span>Local IndexedDB</span>
             </div>
             <span className="font-medium text-[var(--text-primary)]">
               {storageStatus === 'persisted'
@@ -402,10 +419,19 @@ export function SettingsView({
           Backup Portability & Demo Mode
         </h2>
         <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-          Exporta ou restaura cópias .json dos teus dados locais.
+          Export or restore .json backups of your local data.
         </p>
 
         <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setIsCsvModalOpen(true)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--brand-honey)] px-3.5 text-xs font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)]"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
+            Import Bank Statement
+          </button>
+
           <button
             type="button"
             onClick={() => void handleExportBackup()}
@@ -459,10 +485,10 @@ export function SettingsView({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-              Limpar dados locais
+              Clear local data
             </h2>
             <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-              Remove permanentemente todos os registos guardados neste dispositivo.
+              Permanently removes all records stored on this device.
             </p>
           </div>
           <button
@@ -483,6 +509,26 @@ export function SettingsView({
           setEditingRule(null);
         }}
         editingRule={editingRule}
+      />
+
+      <CsvImportModal
+        isOpen={isCsvModalOpen}
+        onClose={() => setIsCsvModalOpen(false)}
+        transactions={transactions}
+        recurringRules={recurringRules}
+        baskets={baskets}
+        plannedItems={plannedItems}
+        csvProfiles={csvProfiles}
+        onImported={(res) =>
+          setStatusBanner({
+            tone: 'success',
+            message: `Imported ${res.importedNewCount} transactions and reconciled ${
+              res.settledRecurringCount +
+              res.completedBasketsCount +
+              res.purchasedPlannedItemsCount
+            } items from CSV.`,
+          })
+        }
       />
 
       <ConfirmDialog

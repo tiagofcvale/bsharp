@@ -128,6 +128,10 @@ export function App() {
           today={state.today}
           horizonEndDate={state.horizonEndDate}
           recurringRules={state.recurringRules}
+          transactions={state.transactions}
+          baskets={state.baskets}
+          plannedItems={state.plannedItems}
+          csvProfiles={state.csvProfiles}
           theme={theme}
           onSetTheme={setTheme}
           reducedMotion={reducedMotion}

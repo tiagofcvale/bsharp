@@ -2,6 +2,7 @@ import { isValidISODate } from '@/domain/dates';
 import type {
   Basket,
   CatalogItem,
+  CsvImportProfile,
   PlannedItem,
   RecurringRule,
   ShopSession,
@@ -16,7 +17,7 @@ import {
   type BSharpDatabase,
 } from './database';
 
-export const BACKUP_SCHEMA_VERSION = 1 as const;
+export const BACKUP_SCHEMA_VERSION = 2 as const;
 
 export interface BSharpSnapshot {
   wallet: WalletSettings;
@@ -26,6 +27,7 @@ export interface BSharpSnapshot {
   baskets: Basket[];
   plannedItems: PlannedItem[];
   shopSession: ShopSession;
+  csvProfiles: CsvImportProfile[];
 }
 
 export interface BSharpBackupEnvelope {
@@ -58,6 +60,10 @@ function validateWallet(raw: unknown): raw is WalletSettings {
   );
 }
 
+function isNonNegativeInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
 function validateTransaction(raw: unknown): raw is Transaction {
   if (!isRecord(raw)) return false;
   const validTypes = ['expense', 'income', 'adjustment'];
@@ -68,6 +74,8 @@ function validateTransaction(raw: unknown): raw is Transaction {
     'planned-item',
     'basket',
     'shop-mode',
+    'csv-import',
+    'receipt-import',
   ];
   if (
     !isNonEmptyString(raw.id) ||
@@ -80,6 +88,12 @@ function validateTransaction(raw: unknown): raw is Transaction {
     !validSources.includes(raw.source) ||
     !isNonEmptyString(raw.createdAt)
   ) {
+    return false;
+  }
+  if (raw.externalHash !== undefined && !isNonEmptyString(raw.externalHash)) {
+    return false;
+  }
+  if (raw.importBatchId !== undefined && !isNonEmptyString(raw.importBatchId)) {
     return false;
   }
   if ((raw.type === 'expense' || raw.type === 'income') && raw.amountCents <= 0) {
@@ -205,8 +219,48 @@ function validateShopSession(raw: unknown): raw is ShopSession {
   );
 }
 
+function validateCsvImportProfile(raw: unknown): raw is CsvImportProfile {
+  if (!isRecord(raw)) return false;
+  const validDelimiters = [',', ';', '\t'];
+  const validDateFormats = ['YYYY-MM-DD', 'DD/MM/YYYY', 'DD-MM-YYYY', 'MM/DD/YYYY'];
+  const validAmountModes = ['signed', 'split'];
+  const validDecimalSeps = ['.', ','];
+
+  if (
+    !isNonEmptyString(raw.id) ||
+    !isNonEmptyString(raw.name) ||
+    typeof raw.delimiter !== 'string' ||
+    !validDelimiters.includes(raw.delimiter) ||
+    typeof raw.hasHeader !== 'boolean' ||
+    !isNonNegativeInt(raw.skipRows) ||
+    !isNonNegativeInt(raw.dateColumn) ||
+    typeof raw.dateFormat !== 'string' ||
+    !validDateFormats.includes(raw.dateFormat) ||
+    !isNonNegativeInt(raw.descriptionColumn) ||
+    typeof raw.amountMode !== 'string' ||
+    !validAmountModes.includes(raw.amountMode) ||
+    typeof raw.decimalSeparator !== 'string' ||
+    !validDecimalSeps.includes(raw.decimalSeparator) ||
+    !isNonEmptyString(raw.createdAt) ||
+    !isNonEmptyString(raw.updatedAt)
+  ) {
+    return false;
+  }
+
+  if (raw.categoryColumn !== undefined && !isNonNegativeInt(raw.categoryColumn)) {
+    return false;
+  }
+
+  if (raw.amountMode === 'signed') {
+    return isNonNegativeInt(raw.amountColumn);
+  }
+
+  return isNonNegativeInt(raw.debitColumn) && isNonNegativeInt(raw.creditColumn);
+}
+
 /**
  * Validates the schema and integer-cent integrity of an imported backup object (US-09).
+ * Accepts schemaVersion 1 (migrated automatically with `csvProfiles: []`) and schemaVersion 2.
  */
 export function validateBackupPayload(raw: unknown): BackupValidationResult {
   if (!isRecord(raw)) {
@@ -215,7 +269,7 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
   if (raw.app !== 'bsharp') {
     return { ok: false, error: 'Unrecognized backup file (missing app: "bsharp").' };
   }
-  if (raw.schemaVersion !== BACKUP_SCHEMA_VERSION) {
+  if (raw.schemaVersion !== 1 && raw.schemaVersion !== BACKUP_SCHEMA_VERSION) {
     return {
       ok: false,
       error: `Unsupported backup schemaVersion: ${String(raw.schemaVersion)}.`,
@@ -251,6 +305,21 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
     return { ok: false, error: 'Invalid Shop Mode session state in backup.' };
   }
 
+  let csvProfiles: CsvImportProfile[] = [];
+  if (raw.schemaVersion === 1) {
+    if (data.csvProfiles !== undefined) {
+      if (!Array.isArray(data.csvProfiles) || !data.csvProfiles.every(validateCsvImportProfile)) {
+        return { ok: false, error: 'Invalid CSV import profiles list in backup.' };
+      }
+      csvProfiles = data.csvProfiles;
+    }
+  } else {
+    if (!Array.isArray(data.csvProfiles) || !data.csvProfiles.every(validateCsvImportProfile)) {
+      return { ok: false, error: 'Invalid CSV import profiles list in backup.' };
+    }
+    csvProfiles = data.csvProfiles;
+  }
+
   return {
     ok: true,
     envelope: {
@@ -265,6 +334,7 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
         baskets: data.baskets,
         plannedItems: data.plannedItems,
         shopSession: data.shopSession,
+        csvProfiles,
       },
     },
   };
@@ -315,6 +385,7 @@ export async function readDatabaseSnapshot(
     baskets,
     plannedItems,
     shopSession,
+    csvProfiles,
   ] = await Promise.all([
     database.wallet.get('primary'),
     database.transactions.toArray(),
@@ -323,6 +394,7 @@ export async function readDatabaseSnapshot(
     database.baskets.toArray(),
     database.plannedItems.toArray(),
     database.shopSession.get('active'),
+    database.csvProfiles.toArray(),
   ]);
 
   return {
@@ -333,6 +405,7 @@ export async function readDatabaseSnapshot(
     baskets,
     plannedItems,
     shopSession: shopSession ?? createIdleShopSession(),
+    csvProfiles,
   };
 }
 
@@ -360,6 +433,7 @@ export async function replaceDatabaseWithSnapshot(
       database.baskets,
       database.plannedItems,
       database.shopSession,
+      database.csvProfiles,
     ],
     async () => {
       await Promise.all([
@@ -370,6 +444,7 @@ export async function replaceDatabaseWithSnapshot(
         database.baskets.clear(),
         database.plannedItems.clear(),
         database.shopSession.clear(),
+        database.csvProfiles.clear(),
       ]);
 
       await database.wallet.put(snapshot.wallet);
@@ -389,6 +464,9 @@ export async function replaceDatabaseWithSnapshot(
         await database.plannedItems.bulkPut(snapshot.plannedItems);
       }
       await database.shopSession.put(snapshot.shopSession);
+      if (snapshot.csvProfiles.length > 0) {
+        await database.csvProfiles.bulkPut(snapshot.csvProfiles);
+      }
     },
   );
 }
@@ -415,6 +493,7 @@ export async function resetAllDatabaseData(database: BSharpDatabase = db): Promi
       baskets: [],
       plannedItems: [],
       shopSession: createIdleShopSession(nowIso),
+      csvProfiles: [],
     },
     database,
   );

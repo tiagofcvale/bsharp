@@ -576,7 +576,7 @@ function TripLimitModal({
       isOpen={isOpen}
       onClose={onClose}
       title="Trip Spending Limit"
-      subtitle="Deixa vazio para remover o limite."
+      subtitle="Leave blank to remove the limit."
     >
       {isOpen && (
         <TripLimitForm

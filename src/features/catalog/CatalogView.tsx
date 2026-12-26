@@ -88,7 +88,7 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
           <input
             type="search"
             aria-label="Search local catalog"
-            placeholder="Pesquisar produto, marca ou código EAN…"
+            placeholder="Search product, brand, or EAN barcode…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="h-11 w-full rounded-xl border border-amber-200/70 bg-white pr-3.5 pl-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--brand-honey)] focus:ring-2 focus:ring-amber-500/25 focus:outline-none dark:border-neutral-800 dark:bg-neutral-900/60 dark:focus:bg-neutral-900"
@@ -145,13 +145,13 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
               compact
               title={
                 catalogItems.length === 0
-                  ? 'Catálogo vazio'
-                  : 'Nenhum produto encontrado'
+                  ? 'Empty catalog'
+                  : 'No products found'
               }
               message={
                 catalogItems.length === 0
-                  ? 'Faz scan a um código EAN ou adiciona um produto manualmente para acompanhar preços.'
-                  : 'Tenta pesquisar por outro nome, marca ou código EAN.'
+                  ? 'Scan an EAN barcode or add a product manually to track prices.'
+                  : 'Try searching by another name, brand, or EAN barcode.'
               }
             />
           </div>

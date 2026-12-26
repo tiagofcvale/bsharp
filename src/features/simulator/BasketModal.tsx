@@ -18,7 +18,7 @@ export function BasketModal(props: BasketModalProps) {
       isOpen={props.isOpen}
       onClose={props.onClose}
       title="New Shopping Basket"
-      subtitle="Agrupa compras planeadas numa data prevista."
+      subtitle="Group planned purchases under a target shopping date."
     >
       {props.isOpen && <BasketForm {...props} />}
     </BottomSheet>

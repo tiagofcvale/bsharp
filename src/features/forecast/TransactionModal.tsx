@@ -33,7 +33,7 @@ export function TransactionModal(props: TransactionModalProps) {
       isOpen={props.isOpen}
       onClose={props.onClose}
       title={isEditing ? 'Edit Transaction' : 'Record Actual Transaction'}
-      subtitle="Atualiza de imediato o teu saldo e previsão."
+      subtitle="Immediately updates your balance and forecast."
     >
       {props.isOpen && <TransactionForm {...props} />}
     </BottomSheet>

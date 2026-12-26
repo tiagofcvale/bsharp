@@ -87,7 +87,7 @@ function LowestPointBeeDot(props: {
   }
 
   return (
-    <g transform={`translate(${cx}, ${cy})`} aria-label="Mínimo do horizonte">
+    <g transform={`translate(${cx}, ${cy})`} aria-label="Horizon lowest point">
       {/* Subtle anchor dot on the curve */}
       <circle r={2.75} fill={accentColor} stroke="var(--bg-primary)" strokeWidth={1.25} />
       {/* Minimalist 14px line-art bee perched just above the dip */}
@@ -198,7 +198,7 @@ export function FlightPathChart({
   const activeHexColor = hasDeficit ? '#EF4444' : '#FFA500';
   const gradientId = hasDeficit ? 'bsharpDeficitGrad' : 'bsharpHoneyGrad';
   const bufferEuros = safetyBufferCents / 100;
-  const reserveLabel = `Reserva ${formatCompactEuros(safetyBufferCents)}`;
+  const reserveLabel = `Reserve ${formatCompactEuros(safetyBufferCents)}`;
 
   return (
     <div

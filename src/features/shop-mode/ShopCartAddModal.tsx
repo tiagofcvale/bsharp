@@ -29,7 +29,7 @@ export function ShopCartAddModal(props: ShopCartAddModalProps) {
       isOpen={props.isOpen}
       onClose={props.onClose}
       title={title}
-      subtitle="Atualiza o total do carrinho em tempo real."
+      subtitle="Updates your cart total in real time."
     >
       {props.isOpen && <ShopCartAddForm {...props} />}
     </BottomSheet>
@@ -138,7 +138,7 @@ function ShopCartAddForm({
             htmlFor="shop-cat-pick"
             className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
           >
-            Escolher do catálogo (opcional)
+            Pick from catalog (optional)
           </label>
           <select
             id="shop-cat-pick"
@@ -146,7 +146,7 @@ function ShopCartAddForm({
             onChange={(e) => handleCatalogPick(e.target.value)}
             className={INPUT_CLASS}
           >
-            <option value="">— Entrada manual —</option>
+            <option value="">— Manual entry —</option>
             {catalogItems.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name} (€{centsToInputString(c.currentPriceCents)})

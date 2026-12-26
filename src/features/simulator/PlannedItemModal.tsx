@@ -26,7 +26,7 @@ export function PlannedItemModal(props: PlannedItemModalProps) {
       isOpen={props.isOpen}
       onClose={props.onClose}
       title={isEditing ? 'Edit Planned Item' : 'Add Planned Item'}
-      subtitle="Ativa ou desativa a qualquer momento para simular o impacto."
+      subtitle="Toggle on or off anytime to simulate its impact."
     >
       {props.isOpen && <PlannedItemForm {...props} />}
     </BottomSheet>
@@ -141,7 +141,7 @@ function PlannedItemForm({
             htmlFor="sim-catalog-pick"
             className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
           >
-            Preencher do catálogo (opcional)
+            Fill from catalog (optional)
           </label>
           <select
             id="sim-catalog-pick"
@@ -149,7 +149,7 @@ function PlannedItemForm({
             onChange={(e) => handleCatalogPick(e.target.value)}
             className={INPUT_CLASS}
           >
-            <option value="">— Entrada manual —</option>
+            <option value="">— Manual entry —</option>
             {catalogItems.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name} (€{centsToInputString(c.currentPriceCents)})

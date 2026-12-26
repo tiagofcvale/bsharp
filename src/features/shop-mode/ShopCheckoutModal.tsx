@@ -25,7 +25,7 @@ export function ShopCheckoutModal(props: ShopCheckoutModalProps) {
       isOpen={props.isOpen}
       onClose={props.onClose}
       title="Finish Shopping Session"
-      subtitle="Conclui o pagamento ou guarda o carrinho como cesto planeado."
+      subtitle="Complete checkout or save the cart as a planned basket."
     >
       {props.isOpen && <ShopCheckoutForm {...props} />}
     </BottomSheet>
@@ -145,7 +145,7 @@ function ShopCheckoutForm({
             allowNegative={false}
             allowZero={false}
             autoFocus={true}
-            helperText="Ajusta por descontos ou pesagem na caixa."
+            helperText="Adjust for store discounts or weighed items at checkout."
             onValueChange={(raw, parsed) => {
               setReceiptRaw(raw);
               setReceiptCents(parsed);

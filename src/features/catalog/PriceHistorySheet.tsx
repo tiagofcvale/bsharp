@@ -18,8 +18,8 @@ export function PriceHistorySheet({ item, onClose }: PriceHistorySheetProps) {
       subtitle={
         item
           ? item.barcode
-            ? `EAN ${item.barcode} · ${history.length} registos`
-            : `${history.length} registos`
+            ? `EAN ${item.barcode} · ${history.length} ${history.length === 1 ? 'entry' : 'entries'}`
+            : `${history.length} ${history.length === 1 ? 'entry' : 'entries'}`
           : undefined
       }
     >

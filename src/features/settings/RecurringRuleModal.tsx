@@ -22,7 +22,7 @@ export function RecurringRuleModal(props: RecurringRuleModalProps) {
       isOpen={props.isOpen}
       onClose={props.onClose}
       title={isEditing ? 'Edit Recurring Commitment' : 'New Recurring Commitment'}
-      subtitle="Projetado automaticamente no horizonte de previsão."
+      subtitle="Automatically projected across your forecast horizon."
     >
       {props.isOpen && <RecurringRuleForm {...props} />}
     </BottomSheet>
@@ -215,7 +215,7 @@ function RecurringRuleForm({ onClose, editingRule }: RecurringRuleModalProps) {
 
       {frequency === 'monthly' && dayOfMonth >= 29 && (
         <p className="text-xs text-[var(--text-muted)]">
-          Em meses mais curtos, ajusta automaticamente para o último dia do mês.
+          In shorter months, this automatically clamps to the last day of the month.
         </p>
       )}
 

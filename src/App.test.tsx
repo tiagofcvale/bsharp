@@ -14,12 +14,12 @@ describe('App Shell & 4-Tab Navigation (Phase 5 & 6)', () => {
     // Default Light Mode ("Beeswax Light") + Forecast Tab KPIs
     expect(document.documentElement.classList.contains('dark')).toBe(false);
     expect(screen.getByRole('img', { name: 'B# Logo' })).toBeInTheDocument();
-    expect(screen.getByText('Saldo atual')).toBeInTheDocument();
+    expect(screen.getByText('Current balance')).toBeInTheDocument();
     expect(screen.getAllByText('Safe-to-Spend').length).toBeGreaterThanOrEqual(1);
 
     // Switch horizon preset from 14d to 30d
-    fireEvent.click(screen.getByRole('button', { name: '30 dias' }));
-    expect(screen.getAllByText(/30 dias/i).length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(screen.getByRole('button', { name: '30 days' }));
+    expect(screen.getAllByText(/30 days/i).length).toBeGreaterThanOrEqual(1);
 
     // Toggle to Dark Mode ("Charcoal Hive")
     const themeBtn = screen.getByRole('button', { name: /Switch to dark theme/i });
@@ -73,7 +73,7 @@ describe('App Shell & 4-Tab Navigation (Phase 5 & 6)', () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Recurring' }));
-    const toggle = screen.getByRole('switch', { name: 'Reduzir animações' });
+    const toggle = screen.getByRole('switch', { name: 'Reduce animations' });
     expect(toggle).toHaveAttribute('aria-checked', 'false');
     expect(document.documentElement.dataset.reducedMotion).toBeUndefined();
 

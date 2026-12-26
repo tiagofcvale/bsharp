@@ -267,6 +267,7 @@ export function buildDemoSnapshot(
       },
     ],
     shopSession: createIdleShopSession(stamp),
+    csvProfiles: [],
   };
 }
 

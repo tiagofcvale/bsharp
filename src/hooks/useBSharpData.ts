@@ -12,6 +12,7 @@ import { addDaysISO, isValidISODate, todayISO, type ISODateString } from '@/doma
 import type {
   Basket,
   CatalogItem,
+  CsvImportProfile,
   HorizonPreset,
   PlannedItem,
   RecurringRule,
@@ -69,6 +70,7 @@ export interface BSharpLiveState {
   baskets: Basket[];
   plannedItems: PlannedItem[];
   shopSession: ShopSession;
+  csvProfiles: CsvImportProfile[];
   forecast: ForecastResult;
 }
 
@@ -121,6 +123,7 @@ export function useBSharpData(): BSharpLiveState {
         baskets,
         plannedItems,
         shopSession,
+        csvProfiles,
       ] = await Promise.all([
         db.wallet.get('primary'),
         db.transactions.orderBy('date').reverse().toArray(),
@@ -129,6 +132,7 @@ export function useBSharpData(): BSharpLiveState {
         db.baskets.orderBy('targetDate').toArray(),
         db.plannedItems.toArray(),
         db.shopSession.get('active'),
+        db.csvProfiles.orderBy('name').toArray(),
       ]);
 
       return {
@@ -139,6 +143,7 @@ export function useBSharpData(): BSharpLiveState {
         baskets,
         plannedItems,
         shopSession: shopSession ?? createIdleShopSession(),
+        csvProfiles,
       };
     },
     [indexedDbAvailable],
@@ -169,6 +174,10 @@ export function useBSharpData(): BSharpLiveState {
   const shopSession = useMemo(
     () => liveSnapshot?.shopSession ?? createIdleShopSession(),
     [liveSnapshot?.shopSession],
+  );
+  const csvProfiles = useMemo(
+    () => liveSnapshot?.csvProfiles ?? [],
+    [liveSnapshot?.csvProfiles],
   );
 
   const customEndDate = horizonState.customEndDate ?? addDaysISO(today, 13);
@@ -225,6 +234,7 @@ export function useBSharpData(): BSharpLiveState {
     baskets,
     plannedItems,
     shopSession,
+    csvProfiles,
     forecast,
   };
 }
