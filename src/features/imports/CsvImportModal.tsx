@@ -32,6 +32,7 @@ import {
   detectCsvProfileConfig,
   parseBankStatementCsv,
   parseCsvMatrix,
+  type CsvDetectionResult,
   type CsvProfileConfig,
   type ReconciliationRow,
 } from '@/engine';
@@ -130,6 +131,7 @@ function CsvImportWizard({
   const [fileName, setFileName] = useState<string>('');
   const [isReadingFile, setIsReadingFile] = useState<boolean>(false);
   const [rawText, setRawText] = useState<string>('');
+  const [detection, setDetection] = useState<CsvDetectionResult | null>(null);
   const [config, setConfig] = useState<CsvProfileConfig>(
     CSV_BUILTIN_PRESETS[0].config,
   );
@@ -151,6 +153,7 @@ function CsvImportWizard({
     setRawText(text);
     setFileName(label);
     const detected = detectCsvProfileConfig(text);
+    setDetection(detected);
     setConfig(detected.config);
     setSelectedProfileId('');
   };
@@ -433,6 +436,11 @@ function CsvImportWizard({
                     </p>
                     <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
                       <span className="font-mono tabular-nums">{entry.row.date}</span>
+                      {entry.row.category && (
+                        <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-muted)] dark:bg-neutral-800">
+                          {entry.row.category}
+                        </span>
+                      )}
                       {entry.duplicateStatus === 'exact-hash' && (
                         <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#B45309] dark:text-[#FBBF24]">
                           Duplicate
@@ -573,6 +581,25 @@ function CsvImportWizard({
 
       {rawText && (
         <>
+          {/* Smart Statement Classifier Summary */}
+          {detection && (
+            <div className="rounded-xl border border-amber-200/70 bg-amber-50/50 px-3 py-2 text-[11px] text-[var(--text-muted)] dark:border-neutral-800 dark:bg-neutral-900/60">
+              <span className="font-semibold text-[var(--text-primary)]">
+                Smart detection:
+              </span>{' '}
+              {detection.classification.transactions} transactions
+              {detection.classification.metadata > 0
+                ? ` · ${detection.classification.metadata} metadata skipped`
+                : ''}
+              {detection.classification.summary > 0
+                ? ` · ${detection.classification.summary} summary/footer skipped`
+                : ''}
+              {detection.detectedBalanceColumn !== undefined
+                ? ` · Balance column (#${detection.detectedBalanceColumn + 1}) ignored`
+                : ''}
+            </div>
+          )}
+
           {/* Saved Profile / Preset Selector */}
           <div>
             <label

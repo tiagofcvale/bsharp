@@ -1,12 +1,18 @@
 import { formatDatePartsISO, isValidISODate, type ISODateString } from '@/domain/dates';
 import type {
-  CsvAmountMode,
   CsvDateFormat,
   CsvDecimalSeparator,
   CsvDelimiter,
   CsvImportProfile,
 } from '@/domain/models';
 import type { Cents } from '@/domain/money';
+import {
+  classifyStatementColumns,
+  classifyStatementRows,
+  isSummaryFooterRow,
+  suggestTransactionCategory,
+  type RowClassificationSummary,
+} from './statementClassifier';
 
 export type CsvProfileConfig = Omit<
   CsvImportProfile,
@@ -50,6 +56,8 @@ export interface CsvDetectionResult {
   config: CsvProfileConfig;
   headers: string[];
   previewRows: string[][];
+  classification: RowClassificationSummary;
+  detectedBalanceColumn?: number;
 }
 
 export const CSV_BUILTIN_PRESETS: readonly CsvBuiltInPreset[] = [
@@ -284,8 +292,8 @@ export function parseCsvAmountCents(
 ): Cents | null {
   let cleaned = raw
     .trim()
-    .replace(/[\u00A0\s]+/g, '')
-    .replace(/(?:EUR|USD|GBP|[€$£])/gi, '');
+    .replace(/(?:EUR|USD|GBP|[€$£])/gi, '')
+    .trim();
 
   if (cleaned.length === 0) {
     return null;
@@ -295,24 +303,36 @@ export function parseCsvAmountCents(
   // Accounting negative notation: (123,45)
   if (cleaned.startsWith('(') && cleaned.endsWith(')')) {
     isNegative = true;
-    cleaned = cleaned.slice(1, -1);
+    cleaned = cleaned.slice(1, -1).trim();
   }
 
   if (cleaned.startsWith('-')) {
     isNegative = !isNegative;
-    cleaned = cleaned.slice(1);
+    cleaned = cleaned.slice(1).trim();
   } else if (cleaned.startsWith('+')) {
-    cleaned = cleaned.slice(1);
+    cleaned = cleaned.slice(1).trim();
   } else if (cleaned.endsWith('-')) {
     isNegative = !isNegative;
-    cleaned = cleaned.slice(0, -1);
+    cleaned = cleaned.slice(0, -1).trim();
   }
 
   if (cleaned.length === 0) {
     return null;
   }
 
+  // Handle multi-line / space-split whole + 2-digit cents (e.g., "30\n50" or "30 50" -> 30.50)
+  // while leaving 3-digit thousand-grouped numbers (e.g., "1 000" or "1 234,56") untouched.
   const thousandSeparator: CsvDecimalSeparator = decimalSeparator === ',' ? '.' : ',';
+  const splitCentsMatch = /^(\d[\d.,\u00A0 ]*?)[\u00A0\s]+(\d{2})$/.exec(cleaned);
+  if (splitCentsMatch && !cleaned.includes(decimalSeparator)) {
+    const candidateInt = splitCentsMatch[1].replace(/[\u00A0\s]+/g, '');
+    const candidateFrac = splitCentsMatch[2];
+    if (/^\d+$/.test(candidateInt) || isValidThousandGrouped(candidateInt, thousandSeparator)) {
+      cleaned = `${candidateInt}${decimalSeparator}${candidateFrac}`;
+    }
+  } else {
+    cleaned = cleaned.replace(/[\u00A0\s]+/g, '');
+  }
 
   let integerPart = cleaned;
   let fractionPart = '';
@@ -420,6 +440,11 @@ export function parseBankStatementCsv(
     const rawCells = dataRows[i];
     const rowIndex = i + 1;
 
+    // Gracefully skip bank summary / footer rows (e.g., "Total Débitos", "Saldo Final")
+    if (isSummaryFooterRow(rawCells)) {
+      continue;
+    }
+
     const rawDate = rawCells[config.dateColumn] ?? '';
     const parsedDate = parseCsvDate(rawDate, config.dateFormat);
     if (!parsedDate) {
@@ -523,13 +548,16 @@ export function parseBankStatementCsv(
       sameDayIndex,
     );
 
+    const autoCategory =
+      rawCategory ?? suggestTransactionCategory(description, type)?.category;
+
     rows.push({
       rowIndex,
       date: parsedDate,
       type,
       amountCents,
       description,
-      category: rawCategory,
+      category: autoCategory,
       externalHash,
       rawCells,
     });
@@ -543,221 +571,78 @@ export function parseBankStatementCsv(
   };
 }
 
-const DATE_FORMATS: readonly CsvDateFormat[] = [
-  'YYYY-MM-DD',
-  'DD/MM/YYYY',
-  'DD-MM-YYYY',
-  'MM/DD/YYYY',
-];
-
-function detectDateFormatFromValues(values: string[]): CsvDateFormat | null {
-  let bestFormat: CsvDateFormat | null = null;
-  let bestHits = 0;
-
-  for (const fmt of DATE_FORMATS) {
-    let hits = 0;
-    for (const v of values) {
-      if (parseCsvDate(v, fmt) !== null) {
-        hits += 1;
-      }
-    }
-    if (hits > bestHits) {
-      bestHits = hits;
-      bestFormat = fmt;
-    }
-  }
-
-  return bestHits > 0 ? bestFormat : null;
-}
-
-function detectDecimalSeparatorFromValues(values: string[]): CsvDecimalSeparator {
-  let commaDecimals = 0;
-  let dotDecimals = 0;
-
-  for (const v of values) {
-    const cleaned = v.trim();
-    if (/,\d{1,2}\)?$/.test(cleaned)) commaDecimals += 1;
-    if (/\.\d{1,2}\)?$/.test(cleaned)) dotDecimals += 1;
-  }
-
-  return commaDecimals > dotDecimals ? ',' : '.';
-}
-
-function findHeaderIndex(headers: string[], patterns: readonly RegExp[]): number {
-  for (let i = 0; i < headers.length; i += 1) {
-    const normalized = headers[i].toLowerCase().trim();
-    if (patterns.some((p) => p.test(normalized))) {
-      return i;
-    }
-  }
-  return -1;
-}
-
 /**
  * Heuristically detects a starting `CsvProfileConfig` from a raw CSV string,
- * including delimiter, leading metadata skipRows, header detection, column mapping,
- * date format, and decimal separator.
+ * using the local Smart Statement Classifier to separate metadata, headers,
+ * transactions, and summary/footer rows, and to avoid confusing running balance
+ * (`Saldo`) columns with transaction amounts.
  */
 export function detectCsvProfileConfig(rawText: string): CsvDetectionResult {
   const delimiter = detectCsvDelimiter(rawText);
   const matrix = parseCsvMatrix(rawText, delimiter);
+  const classification = classifyStatementRows(matrix);
 
   if (matrix.length === 0) {
     return {
       config: { ...CSV_BUILTIN_PRESETS[0].config, delimiter },
       headers: [],
       previewRows: [],
+      classification,
     };
   }
 
-  // Find the dominant column count to skip leading bank metadata lines
-  const colFreq = new Map<number, number>();
-  for (const row of matrix.slice(0, 20)) {
-    if (row.length >= 2) {
-      colFreq.set(row.length, (colFreq.get(row.length) ?? 0) + 1);
-    }
-  }
-  let targetCols = matrix[0].length;
-  let bestFreq = 0;
-  for (const [cols, count] of colFreq.entries()) {
-    if (count > bestFreq || (count === bestFreq && cols > targetCols)) {
-      bestFreq = count;
-      targetCols = cols;
-    }
-  }
+  let skipRows: number;
+  let hasHeader: boolean;
 
-  let skipRows = 0;
-  while (skipRows < matrix.length && matrix[skipRows].length < targetCols) {
-    skipRows += 1;
+  if (classification.headerIndex !== null) {
+    skipRows = classification.headerIndex;
+    hasHeader = true;
+  } else {
+    const firstTx = classification.rows.find((r) => r.role === 'transaction');
+    skipRows = firstTx ? firstTx.matrixIndex : 0;
+    hasHeader = false;
   }
 
   const table = matrix.slice(skipRows);
   const firstRow = table[0] ?? [];
-  const sampleRows = table.slice(1, 11);
-
-  // Determine whether first row looks like a header (no parseable dates or amounts)
-  const firstRowHasDate = firstRow.some((cell) =>
-    DATE_FORMATS.some((fmt) => parseCsvDate(cell, fmt) !== null),
-  );
-  const hasHeader = table.length > 1 && !firstRowHasDate;
-
   const headers = hasHeader
     ? firstRow
     : firstRow.map((_, idx) => `Column ${idx + 1}`);
-  const dataSample = hasHeader ? sampleRows : table.slice(0, 10);
 
-  // Column detection via header names first
-  let dateColumn = hasHeader
-    ? findHeaderIndex(headers, [/^date$/, /data/, /booking/, /value\s*date/, /posted/])
-    : -1;
-  let descriptionColumn = hasHeader
-    ? findHeaderIndex(headers, [/desc/, /descri/, /merchant/, /payee/, /movimento/, /name/, /details/, /memo/])
-    : -1;
-  const debitColumn = hasHeader
-    ? findHeaderIndex(headers, [/debit/, /débito/, /debito/, /outflow/, /withdrawal/, /saída/])
-    : -1;
-  const creditColumn = hasHeader
-    ? findHeaderIndex(headers, [/credit/, /crédito/, /credito/, /inflow/, /deposit/, /entrada/])
-    : -1;
-  let amountColumn = hasHeader
-    ? findHeaderIndex(headers, [/amount/, /montante/, /valor/, /value/, /import/, /total/])
-    : -1;
-  const categoryIndex = hasHeader
-    ? findHeaderIndex(headers, [/categ/])
-    : -1;
+  const classifiedTxRows = classification.rows
+    .filter((r) => r.role === 'transaction')
+    .map((r) => r.cells);
+  const dataSample =
+    classifiedTxRows.length > 0
+      ? classifiedTxRows
+      : hasHeader
+        ? table.slice(1, 11)
+        : table.slice(0, 10);
 
-  // Fallback: detect date column from data values
-  let dateFormat: CsvDateFormat = delimiter === ';' ? 'DD/MM/YYYY' : 'YYYY-MM-DD';
-  if (dateColumn === -1) {
-    for (let col = 0; col < headers.length; col += 1) {
-      const colValues = dataSample.map((r) => r[col] ?? '');
-      const detected = detectDateFormatFromValues(colValues);
-      if (detected) {
-        dateColumn = col;
-        dateFormat = detected;
-        break;
-      }
-    }
-  } else {
-    const colValues = dataSample.map((r) => r[dateColumn] ?? '');
-    dateFormat = detectDateFormatFromValues(colValues) ?? dateFormat;
-  }
-
-  if (dateColumn === -1) {
-    dateColumn = 0;
-  }
-
-  // Detect amount mode & decimal separator
-  let amountMode: CsvAmountMode = 'signed';
-  let amountValuesForDecimal: string[];
-
-  if (debitColumn !== -1 && creditColumn !== -1) {
-    amountMode = 'split';
-    amountValuesForDecimal = dataSample.flatMap((r) => [
-      r[debitColumn] ?? '',
-      r[creditColumn] ?? '',
-    ]);
-  } else {
-    if (amountColumn === -1) {
-      // Find first numeric-looking column that isn't dateColumn
-      for (let col = headers.length - 1; col >= 0; col -= 1) {
-        if (col === dateColumn) continue;
-        const colValues = dataSample.map((r) => r[col] ?? '').filter(Boolean);
-        const numericHits = colValues.filter(
-          (v) =>
-            parseCsvAmountCents(v, ',') !== null ||
-            parseCsvAmountCents(v, '.') !== null,
-        ).length;
-        if (colValues.length > 0 && numericHits >= Math.ceil(colValues.length / 2)) {
-          amountColumn = col;
-          break;
-        }
-      }
-    }
-    if (amountColumn === -1) {
-      amountColumn = Math.min(2, Math.max(0, headers.length - 1));
-    }
-    amountValuesForDecimal = dataSample.map((r) => r[amountColumn] ?? '');
-  }
-
-  const decimalSeparator =
-    amountValuesForDecimal.length > 0
-      ? detectDecimalSeparatorFromValues(amountValuesForDecimal)
-      : delimiter === ';'
-        ? ','
-        : '.';
-
-  if (descriptionColumn === -1) {
-    const excluded = new Set<number>([dateColumn, amountColumn, debitColumn, creditColumn]);
-    for (let col = 0; col < headers.length; col += 1) {
-      if (!excluded.has(col)) {
-        descriptionColumn = col;
-        break;
-      }
-    }
-    if (descriptionColumn === -1) {
-      descriptionColumn = Math.min(1, Math.max(0, headers.length - 1));
-    }
-  }
+  const columns = classifyStatementColumns(headers, dataSample, delimiter);
 
   const config: CsvProfileConfig = {
     delimiter,
     hasHeader,
     skipRows,
-    dateColumn,
-    dateFormat,
-    descriptionColumn,
-    amountMode,
-    ...(amountMode === 'signed'
-      ? { amountColumn }
-      : { debitColumn, creditColumn }),
-    decimalSeparator,
-    ...(categoryIndex !== -1 ? { categoryColumn: categoryIndex } : {}),
+    dateColumn: columns.dateColumn,
+    dateFormat: columns.dateFormat,
+    descriptionColumn: columns.descriptionColumn,
+    amountMode: columns.amountMode,
+    ...(columns.amountMode === 'signed'
+      ? { amountColumn: columns.amountColumn }
+      : { debitColumn: columns.debitColumn, creditColumn: columns.creditColumn }),
+    decimalSeparator: columns.decimalSeparator,
+    ...(columns.categoryColumn !== undefined
+      ? { categoryColumn: columns.categoryColumn }
+      : {}),
   };
 
   return {
     config,
     headers,
     previewRows: dataSample.slice(0, 5),
+    classification,
+    detectedBalanceColumn: columns.balanceColumn,
   };
 }

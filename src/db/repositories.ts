@@ -1642,3 +1642,162 @@ export async function commitCsvImportBatch(
     },
   );
 }
+
+// ============================================================================
+// Phase 2: Digital Receipt Catalog Sync & Optional Expense Reconciliation
+// ============================================================================
+
+export interface ReceiptImportLineInput {
+  name: string;
+  quantity: number;
+  unitPriceCents: Cents;
+  matchedCatalogItemId?: string;
+}
+
+export interface CommitReceiptImportInput {
+  items: readonly ReceiptImportLineInput[];
+  storeName?: string;
+  date: ISODateString;
+  logExpenseTransaction: boolean;
+  finalReceiptTotalCents?: Cents;
+  reconcileBasketId?: string;
+}
+
+export interface CommitReceiptImportResult {
+  catalogCreatedCount: number;
+  catalogUpdatedCount: number;
+  loggedTransactionId?: string;
+  reconciledBasketId?: string;
+}
+
+/**
+ * Atomically upserts extracted receipt line items into the Local Catalog (preserving
+ * timestamped price history with store metadata) and optionally logs the receipt total
+ * as an actual expense transaction or completes a linked planned basket (Phase 2 — Step 7).
+ */
+export async function commitReceiptImport(
+  input: CommitReceiptImportInput,
+  database: BSharpDatabase = db,
+): Promise<CommitReceiptImportResult> {
+  if (!isValidISODate(input.date)) {
+    throw new RangeError(`Invalid receipt date: "${input.date}"`);
+  }
+  const nowIso = new Date().toISOString();
+  const cleanStore = input.storeName?.trim() || undefined;
+
+  return database.transaction(
+    'rw',
+    [
+      database.catalogItems,
+      database.wallet,
+      database.transactions,
+      database.baskets,
+      database.plannedItems,
+    ],
+    async () => {
+      let catalogCreatedCount = 0;
+      let catalogUpdatedCount = 0;
+
+      for (const item of input.items) {
+        const cleanName = item.name.trim();
+        if (!cleanName) continue;
+        assertIntegerCents(item.unitPriceCents, 'receiptItem.unitPriceCents');
+        if (item.unitPriceCents < 0) {
+          throw new RangeError('Receipt item price cannot be negative.');
+        }
+
+        const existing = item.matchedCatalogItemId
+          ? await database.catalogItems.get(item.matchedCatalogItemId)
+          : undefined;
+
+        const record = buildUpdatedCatalogRecord(
+          existing,
+          {
+            id: existing?.id,
+            name: existing ? existing.name : cleanName,
+            priceCents: item.unitPriceCents,
+            store: cleanStore,
+          },
+          nowIso,
+        );
+        await database.catalogItems.put(record);
+        if (existing) {
+          catalogUpdatedCount += 1;
+        } else {
+          catalogCreatedCount += 1;
+        }
+      }
+
+      let loggedTransactionId: string | undefined;
+      let reconciledBasketId: string | undefined;
+
+      if (input.logExpenseTransaction) {
+        const computedSum = input.items.reduce(
+          (sum, it) => sum + multiplyCents(it.unitPriceCents, it.quantity),
+          0,
+        );
+        const finalTotal = input.finalReceiptTotalCents ?? computedSum;
+        assertIntegerCents(finalTotal, 'finalReceiptTotalCents');
+        if (finalTotal <= 0) {
+          throw new RangeError('Receipt total must be greater than zero.');
+        }
+
+        let description = cleanStore ? `${cleanStore} Receipt` : 'Digital Receipt';
+        if (input.reconcileBasketId) {
+          const basket = await database.baskets.get(input.reconcileBasketId);
+          if (basket && basket.status !== 'completed') {
+            description = cleanStore ? `${cleanStore} · ${basket.name}` : basket.name;
+            await database.baskets.put({
+              ...basket,
+              status: 'completed',
+              completedAt: nowIso,
+              updatedAt: nowIso,
+            });
+            const basketItems = await database.plannedItems
+              .where('basketId')
+              .equals(basket.id)
+              .toArray();
+            for (const pItem of basketItems) {
+              if (pItem.status === 'planned' && pItem.active) {
+                await database.plannedItems.put({
+                  ...pItem,
+                  status: 'purchased',
+                  purchasedAt: nowIso,
+                  updatedAt: nowIso,
+                });
+              }
+            }
+            reconciledBasketId = basket.id;
+          }
+        }
+
+        const tx: Transaction = {
+          id: generateId('tx'),
+          type: 'expense',
+          amountCents: finalTotal,
+          date: input.date,
+          description,
+          category: 'Groceries',
+          source: 'receipt-import',
+          createdAt: nowIso,
+        };
+        await database.transactions.add(tx);
+        loggedTransactionId = tx.id;
+
+        const wallet = (await database.wallet.get('primary')) ?? createDefaultWallet(nowIso);
+        await database.wallet.put({
+          ...wallet,
+          currentBalanceCents: wallet.currentBalanceCents - finalTotal,
+          updatedAt: nowIso,
+        });
+      }
+
+      return {
+        catalogCreatedCount,
+        catalogUpdatedCount,
+        loggedTransactionId,
+        reconciledBasketId,
+      };
+    },
+  );
+}

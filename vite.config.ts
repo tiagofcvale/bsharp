@@ -56,9 +56,10 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       workbox: {
-        // Precache every built app asset (incl. the lazy ZXing WASM barcode reader).
-        // favicon, PWA icons and the manifest are added via includeAssets/manifest.
+        // Precache core app shell & ZXing WASM barcode reader; keep heavy optional
+        // Phase 2 import parsers (xlsx, pdfjs) runtime-cached on first use for fast installs.
         globPatterns: ['**/*.{js,css,html,wasm}'],
+        globIgnores: ['**/assets/xlsx-*.js', '**/assets/pdf-*.js', '**/assets/pdf.worker*.mjs'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // Offline SPA navigation inside the GitHub Pages sub-path
         navigateFallback: `${BASE_PATH}index.html`,
@@ -70,6 +71,17 @@ export default defineConfig({
           {
             urlPattern: OPEN_FOOD_FACTS_PATTERN,
             handler: 'NetworkOnly',
+          },
+          {
+            urlPattern: /\/assets\/(xlsx|pdf).*\.m?js$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'bsharp-optional-importers',
+              expiration: {
+                maxEntries: 10,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+            },
           },
         ],
       },

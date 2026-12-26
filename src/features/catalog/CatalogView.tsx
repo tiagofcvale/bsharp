@@ -3,6 +3,7 @@ import {
   History,
   Pencil,
   Plus,
+  ReceiptText,
   ScanBarcode,
   Search,
   ShoppingBasket,
@@ -21,6 +22,7 @@ import {
   ConfirmDialog,
   MoneyDisplay,
 } from '@/components/ui';
+import { ReceiptImportModal } from '@/features/imports';
 import { AddCatalogToPlanModal } from './AddCatalogToPlanModal';
 import { CatalogItemModal } from './CatalogItemModal';
 import { PriceHistorySheet } from './PriceHistorySheet';
@@ -34,6 +36,7 @@ export interface CatalogViewProps {
 export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) {
   const [query, setQuery] = useState('');
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
   const [isLookingUp, setIsLookingUp] = useState(false);
 
   const [isItemModalOpen, setIsItemModalOpen] = useState(false);
@@ -111,6 +114,16 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
               <span className="hidden sm:inline">Scan</span>
             </>
           )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setIsReceiptModalOpen(true)}
+          aria-label="Import Receipt"
+          title="Import Digital Receipt"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-white text-[var(--text-primary)] transition hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+        >
+          <ReceiptText className="h-4.5 w-4.5" aria-hidden="true" />
         </button>
 
         <button
@@ -269,6 +282,14 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
         isOpen={isScannerOpen}
         onClose={() => setIsScannerOpen(false)}
         onDetected={(code) => void handleBarcodeDetected(code)}
+      />
+
+      <ReceiptImportModal
+        isOpen={isReceiptModalOpen}
+        onClose={() => setIsReceiptModalOpen(false)}
+        today={today}
+        catalogItems={catalogItems}
+        plannedBaskets={plannedBaskets}
       />
 
       <CatalogItemModal

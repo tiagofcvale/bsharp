@@ -70,16 +70,16 @@ This document captures the problem statement, engineering constraints, Architect
 
 ## 5. Product Roadmap
 
-- **Phase 1 — MVP (Current Scope):**
+- **Phase 1 — MVP (Completed):**
   - Single primary wallet, actual transactions, and recurring commitments (monthly/weekly).
   - Pure-TypeScript daily cash-flow projection engine over arbitrary date horizons, backed by `Vitest` unit tests.
   - *"What-If"* simulator with shopping baskets, real-time toggles, and Planned → Actual conversion.
   - **Live In-Store Shop Mode** with real-time wallet impact and spending/safety-buffer alerts while scanning items.
   - Camera barcode scanner + *Open Food Facts* / *Open Prices* integration + Local Catalog with price history.
   - Installable offline PWA + `.json` Backup/Restore + Demo Mode + GitHub Actions deployment to GitHub Pages.
-- **Phase 2 — Automation & Reconciliation:**
-  - Configurable **CSV Bank Statement Importer** to automatically reconcile *Planned vs. Actual* spending.
-  - Digital receipt line-item price extraction.
+- **Phase 2 — Automation & Reconciliation (Completed):**
+  - Configurable **Bank Statement Importer** (`.csv`, `.xls`, `.xlsx`) with local smart row/column/category classification, saved bank profiles, duplicate detection, and atomic *Planned vs. Actual* reconciliation.
+  - **Digital Receipt Line-Item Price Extraction** (PDF, text, and offline photo OCR) with fuzzy Personal Catalog price-history sync and optional expense/basket reconciliation.
 - **Phase 3 — Optional Extensions:**
   - Multi-wallet support (e.g., *Checking Account*, *Meal Card*, *Savings*).
   - Optional **Capacitor** native Android `.apk` packaging.

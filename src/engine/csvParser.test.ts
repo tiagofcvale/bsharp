@@ -50,6 +50,15 @@ describe('engine/csvParser (Phase 2 — Step 2)', () => {
     expect(parseCsvAmountCents('+250.00', '.')).toBe(25000);
     expect(parseCsvAmountCents('0.10', '.')).toBe(10);
 
+    // Multi-line or space-split euros + 2-digit cents (e.g., "30\n50" or "30 50" -> €30.50, NOT €3,050.00)
+    expect(parseCsvAmountCents('30\n50', ',')).toBe(3050);
+    expect(parseCsvAmountCents('-30\n50 €', ',')).toBe(-3050);
+    expect(parseCsvAmountCents('30 50', '.')).toBe(3050);
+    expect(parseCsvAmountCents('1.230 50', ',')).toBe(123050);
+    // 3-digit space-separated thousands still work
+    expect(parseCsvAmountCents('1 000', ',')).toBe(100000);
+    expect(parseCsvAmountCents('1 234,56', ',')).toBe(123456);
+
     // Invalid inputs
     expect(parseCsvAmountCents('12,345', ',')).toBeNull(); // >2 decimal digits
     expect(parseCsvAmountCents('abc', '.')).toBeNull();
