@@ -6,3 +6,4 @@ export * from './detector';
 export * from './statementFileReader';
 export * from './receiptExtractor';
 export * from './pinLock';
+export * from './biometricLock';

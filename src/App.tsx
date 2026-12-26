@@ -152,7 +152,9 @@ export function App() {
       <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
         <PinLockScreen
           cooldownSecondsRemaining={pinLock.cooldownSecondsRemaining}
+          biometricEnabled={pinLock.biometricEnabled}
           onUnlock={pinLock.unlockWithPin}
+          onUnlockWithBiometric={pinLock.unlockWithBiometric}
           onResetApp={pinLock.resetAppAndUnlock}
         />
       </MotionConfig>

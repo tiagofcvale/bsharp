@@ -2,11 +2,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { resetAllDatabaseData } from '@/db';
 import {
   clearPinLockOnReset,
+  disableBiometricUnlock,
   disablePinLock,
   enablePinLock,
+  enrollBiometricUnlock,
   getCooldownMsRemaining,
+  isBiometricEnabled,
+  isBiometricSupported,
   isPinLockEnabled,
+  verifyBiometricUnlock,
   verifyPinAttempt,
+  type BiometricResult,
   type PinVerifyResult,
 } from '@/services';
 
@@ -14,7 +20,12 @@ export interface PinLockController {
   isEnabled: boolean;
   isLocked: boolean;
   cooldownSecondsRemaining: number;
+  biometricSupported: boolean;
+  biometricEnabled: boolean;
   unlockWithPin: (pin: string) => Promise<PinVerifyResult>;
+  unlockWithBiometric: () => Promise<BiometricResult>;
+  enableBiometric: () => Promise<BiometricResult>;
+  disableBiometric: () => void;
   lockNow: () => void;
   enablePin: (pin: string) => Promise<void>;
   changePin: (currentPin: string, nextPin: string) => Promise<PinVerifyResult>;
@@ -42,6 +53,20 @@ export function usePinLock(): PinLockController {
   const [cooldownSecondsRemaining, setCooldownSecondsRemaining] = useState<number>(
     () => readCooldownSeconds(),
   );
+  const [biometricSupported, setBiometricSupported] = useState<boolean>(false);
+  const [biometricEnabled, setBiometricEnabled] = useState<boolean>(() =>
+    isBiometricEnabled(),
+  );
+
+  useEffect(() => {
+    let active = true;
+    void isBiometricSupported().then((supported) => {
+      if (active) setBiometricSupported(supported);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Re-lock immediately whenever the user leaves the app (background, tab switch, screen off)
   useEffect(() => {
@@ -128,10 +153,34 @@ export function usePinLock(): PinLockController {
       return check;
     }
     disablePinLock();
+    disableBiometricUnlock();
     setIsEnabled(false);
+    setBiometricEnabled(false);
     setIsLocked(false);
     setCooldownSecondsRemaining(0);
     return { ok: true };
+  }, []);
+
+  const enableBiometric = useCallback(async (): Promise<BiometricResult> => {
+    const result = await enrollBiometricUnlock();
+    if (result.ok) {
+      setBiometricEnabled(true);
+    }
+    return result;
+  }, []);
+
+  const disableBiometric = useCallback(() => {
+    disableBiometricUnlock();
+    setBiometricEnabled(false);
+  }, []);
+
+  const unlockWithBiometric = useCallback(async (): Promise<BiometricResult> => {
+    const result = await verifyBiometricUnlock();
+    if (result.ok) {
+      setIsLocked(false);
+      setCooldownSecondsRemaining(0);
+    }
+    return result;
   }, []);
 
   const resetAppAndUnlock = useCallback(async (): Promise<void> => {
@@ -139,7 +188,9 @@ export function usePinLock(): PinLockController {
       await resetAllDatabaseData();
     }
     clearPinLockOnReset();
+    disableBiometricUnlock();
     setIsEnabled(false);
+    setBiometricEnabled(false);
     setIsLocked(false);
     setCooldownSecondsRemaining(0);
   }, []);
@@ -148,7 +199,12 @@ export function usePinLock(): PinLockController {
     isEnabled,
     isLocked,
     cooldownSecondsRemaining,
+    biometricSupported,
+    biometricEnabled,
     unlockWithPin,
+    unlockWithBiometric,
+    enableBiometric,
+    disableBiometric,
     lockNow,
     enablePin,
     changePin,

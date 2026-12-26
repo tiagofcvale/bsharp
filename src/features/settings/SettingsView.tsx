@@ -452,6 +452,43 @@ export function SettingsView({
             </div>
           )}
 
+          {pinLock && pinLock.isEnabled && pinLock.biometricSupported && (
+            <div className="flex items-center justify-between gap-3 py-3">
+              <div>
+                <p className="text-xs font-medium text-[var(--text-primary)]">
+                  Fingerprint Unlock
+                </p>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Use your phone&apos;s default fingerprint sensor to unlock B#
+                </p>
+              </div>
+              <HexSwitch
+                checked={pinLock.biometricEnabled}
+                ariaLabel="Fingerprint Unlock"
+                onChange={(next) => {
+                  if (next) {
+                    void pinLock.enableBiometric().then((res) => {
+                      if (res.ok) {
+                        setStatusBanner({
+                          tone: 'success',
+                          message: 'Fingerprint unlock enabled on this device.',
+                        });
+                      } else if (!res.cancelled && res.error) {
+                        setStatusBanner({ tone: 'error', message: res.error });
+                      }
+                    });
+                  } else {
+                    pinLock.disableBiometric();
+                    setStatusBanner({
+                      tone: 'success',
+                      message: 'Fingerprint unlock disabled.',
+                    });
+                  }
+                }}
+              />
+            </div>
+          )}
+
           <div className="flex items-center justify-between gap-3 py-3 text-xs">
             <div className="flex items-center gap-2 text-[var(--text-muted)]">
               <ShieldCheck

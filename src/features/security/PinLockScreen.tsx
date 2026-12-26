@@ -1,17 +1,23 @@
 import { useState } from 'react';
+import { Fingerprint } from 'lucide-react';
+import type { BiometricResult } from '@/services/biometricLock';
 import type { PinVerifyResult } from '@/services/pinLock';
 import { BSharpLogo, ConfirmDialog, HoneycombPattern } from '@/components/ui';
 import { PinKeypad } from './PinKeypad';
 
 export interface PinLockScreenProps {
   cooldownSecondsRemaining: number;
+  biometricEnabled?: boolean;
   onUnlock: (pin: string) => Promise<PinVerifyResult>;
+  onUnlockWithBiometric?: () => Promise<BiometricResult>;
   onResetApp: () => Promise<void>;
 }
 
 export function PinLockScreen({
   cooldownSecondsRemaining,
+  biometricEnabled = false,
   onUnlock,
+  onUnlockWithBiometric,
   onResetApp,
 }: PinLockScreenProps) {
   const [pin, setPin] = useState('');
@@ -43,6 +49,20 @@ export function PinLockScreen({
         );
       } else {
         setError('Enter a valid 4–6 digit PIN.');
+      }
+    } finally {
+      setIsChecking(false);
+    }
+  };
+
+  const handleBiometricUnlock = async () => {
+    if (!onUnlockWithBiometric || isChecking) return;
+    setIsChecking(true);
+    setError(null);
+    try {
+      const result = await onUnlockWithBiometric();
+      if (!result.ok && !result.cancelled && result.error) {
+        setError(result.error);
       }
     } finally {
       setIsChecking(false);
@@ -86,10 +106,22 @@ export function PinLockScreen({
           />
         </div>
 
+        {biometricEnabled && onUnlockWithBiometric && !isInCooldown && (
+          <button
+            type="button"
+            disabled={isChecking}
+            onClick={() => void handleBiometricUnlock()}
+            className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl border border-neutral-200/80 bg-white px-4 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--brand-honey)] hover:bg-amber-50/60 disabled:opacity-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+          >
+            <Fingerprint className="h-4.5 w-4.5 text-[#F59E0B]" aria-hidden="true" />
+            Unlock with Fingerprint
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() => setForgotConfirmOpen(true)}
-          className="mt-6 text-xs font-medium text-[var(--text-muted)] underline-offset-4 transition hover:text-[var(--text-primary)] hover:underline"
+          className="mt-5 text-xs font-medium text-[var(--text-muted)] underline-offset-4 transition hover:text-[var(--text-primary)] hover:underline"
         >
           Forgot PIN?
         </button>
