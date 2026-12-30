@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ChevronLeft,
   ChevronRight,
@@ -12,6 +13,7 @@ import {
   Search,
   ShoppingBasket,
   Trash2,
+  X,
 } from 'lucide-react';
 import { deleteCatalogItem } from '@/db';
 import type { ISODateString } from '@/domain/dates';
@@ -19,6 +21,7 @@ import type { Basket, CatalogItem } from '@/domain/models';
 import { computePriceDelta } from '@/domain/money';
 import {
   lookupProductByBarcode,
+  OPEN_FACTS_TARGETS,
   resolveProductFromMetadata,
   searchOpenFoodFactsProducts,
   type OpenFoodFactsMetadata,
@@ -48,6 +51,18 @@ const ONLINE_SEARCH_DEBOUNCE_MS = 400;
 
 type SearchScope = 'local' | 'online';
 
+interface PreviewImageState {
+  url: string;
+  title: string;
+  subtitle?: string;
+}
+
+function toHighResProductImageUrl(url: string): string {
+  // Open Food / Beauty / Products Facts thumbnails end in `.100.jpg` or `.200.jpg`;
+  // `.400.jpg` loads the sharp medium-large product image.
+  return url.replace(/\.(100|200)(\.[a-z]+)$/i, '.400$2');
+}
+
 export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) {
   const [query, setQuery] = useState('');
   const [searchScope, setSearchScope] = useState<SearchScope>('local');
@@ -62,6 +77,30 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
   const [historyItem, setHistoryItem] = useState<CatalogItem | null>(null);
   const [planItem, setPlanItem] = useState<CatalogItem | null>(null);
   const [deletingItem, setDeletingItem] = useState<CatalogItem | null>(null);
+  const [previewImage, setPreviewImage] = useState<PreviewImageState | null>(
+    null,
+  );
+  const [shareNotice, setShareNotice] = useState<{
+    tone: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!shareNotice) return;
+    const timer = setTimeout(() => setShareNotice(null), 6000);
+    return () => clearTimeout(timer);
+  }, [shareNotice]);
+
+  useEffect(() => {
+    if (!previewImage) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPreviewImage(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [previewImage]);
 
   // Online Open Food Facts (Portugal) search state
   const [onlineResults, setOnlineResults] = useState<OpenFoodFactsMetadata[]>([]);
@@ -327,6 +366,27 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
         </div>
       </div>
 
+      {shareNotice && (
+        <div
+          role="status"
+          className={`flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs font-medium ${
+            shareNotice.tone === 'success'
+              ? 'bg-[#10B981]/12 text-[#047857] dark:text-[#34D399]'
+              : 'bg-[#F59E0B]/15 text-[#B45309] dark:text-[#FBBF24]'
+          }`}
+        >
+          <span>{shareNotice.text}</span>
+          <button
+            type="button"
+            onClick={() => setShareNotice(null)}
+            aria-label="Dismiss notification"
+            className="shrink-0 opacity-70 transition hover:opacity-100"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {/* Open Borderless Personal Price Catalog */}
       {searchScope === 'local' && (
         <section>
@@ -373,32 +433,58 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
                   delay={Math.min(idx, 8) * 0.025}
                   className="-mx-2 flex items-center justify-between gap-3 rounded-xl px-2 py-3 transition hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40"
                 >
-                  {/* Left: Product Name + Subtle Meta */}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-[var(--text-primary)]">
-                      {item.name}
-                    </p>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
-                      <span>
-                        {[item.brand, item.category].filter(Boolean).join(' · ') ||
-                          'Custom'}
-                      </span>
-                      {item.barcode && (
-                        <span className="font-mono text-[10px] tabular-nums opacity-70">
-                          {item.barcode}
+                  {/* Left: Optional Thumbnail + Product Name + Subtle Meta */}
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    {item.imageUrl && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewImage({
+                            url: toHighResProductImageUrl(item.imageUrl!),
+                            title: item.name,
+                            subtitle: [item.brand, item.category]
+                              .filter(Boolean)
+                              .join(' · '),
+                          })
+                        }
+                        aria-label={`Enlarge image of ${item.name}`}
+                        title="Tap to enlarge"
+                        className="group relative h-9 w-9 shrink-0 cursor-zoom-in overflow-hidden rounded-lg border border-neutral-200/70 bg-white transition hover:ring-2 hover:ring-[var(--brand-honey)]/60 focus:ring-2 focus:ring-[var(--brand-honey)] focus:outline-none dark:border-neutral-800 dark:bg-neutral-900"
+                      >
+                        <img
+                          src={item.imageUrl}
+                          alt=""
+                          loading="lazy"
+                          className="h-full w-full object-cover transition duration-200 group-hover:scale-105"
+                        />
+                      </button>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-[var(--text-primary)]">
+                        {item.name}
+                      </p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
+                        <span>
+                          {[item.brand, item.category].filter(Boolean).join(' · ') ||
+                            'Custom'}
                         </span>
-                      )}
-                      {historyLen > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setHistoryItem(item)}
-                          aria-label={`Price history for ${item.name}`}
-                          className="inline-flex items-center gap-0.5 font-mono text-[10px] tabular-nums text-[var(--text-muted)] opacity-75 transition hover:text-[var(--text-primary)] hover:opacity-100"
-                        >
-                          <History className="h-3 w-3" aria-hidden="true" />
-                          {historyLen}
-                        </button>
-                      )}
+                        {item.barcode && (
+                          <span className="font-mono text-[10px] tabular-nums opacity-70">
+                            {item.barcode}
+                          </span>
+                        )}
+                        {historyLen > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setHistoryItem(item)}
+                            aria-label={`Price history for ${item.name}`}
+                            className="inline-flex items-center gap-0.5 font-mono text-[10px] tabular-nums text-[var(--text-muted)] opacity-75 transition hover:text-[var(--text-primary)] hover:opacity-100"
+                          >
+                            <History className="h-3 w-3" aria-hidden="true" />
+                            {historyLen}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -531,12 +617,28 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
                     >
                       <div className="flex min-w-0 flex-1 items-center gap-3">
                         {product.imageUrl ? (
-                          <img
-                            src={product.imageUrl}
-                            alt=""
-                            loading="lazy"
-                            className="h-9 w-9 shrink-0 rounded-lg border border-neutral-200/70 bg-white object-cover dark:border-neutral-800 dark:bg-neutral-900"
-                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPreviewImage({
+                                url: toHighResProductImageUrl(product.imageUrl!),
+                                title: product.name,
+                                subtitle: [product.brand, product.category]
+                                  .filter(Boolean)
+                                  .join(' · '),
+                              })
+                            }
+                            aria-label={`Enlarge image of ${product.name}`}
+                            title="Tap to enlarge"
+                            className="group relative h-9 w-9 shrink-0 cursor-zoom-in overflow-hidden rounded-lg border border-neutral-200/70 bg-white transition hover:ring-2 hover:ring-[var(--brand-honey)]/60 focus:ring-2 focus:ring-[var(--brand-honey)] focus:outline-none dark:border-neutral-800 dark:bg-neutral-900"
+                          >
+                            <img
+                              src={product.imageUrl}
+                              alt=""
+                              loading="lazy"
+                              className="h-full w-full object-cover transition duration-200 group-hover:scale-105"
+                            />
+                          </button>
                         ) : (
                           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-200/60 bg-[#FEF7E6]/70 text-[var(--brand-honey-text)] dark:border-neutral-800 dark:bg-neutral-900 dark:text-[var(--brand-nectar)]">
                             <Package className="h-4 w-4" aria-hidden="true" />
@@ -669,7 +771,37 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
           setEditingItem(null);
           setLookupSeed(null);
         }}
-        onSaved={() => {
+        onSaved={(saved, shareResults) => {
+          if (shareResults && shareResults.length > 0) {
+            const labelOf = (t?: string) =>
+              OPEN_FACTS_TARGETS.find((m) => m.id === t)?.label ??
+              'Open Facts';
+            const succeeded = shareResults.filter((r) => r.ok);
+            const failed = shareResults.filter((r) => !r.ok);
+
+            if (failed.length === 0) {
+              const names = succeeded.map((r) => labelOf(r.target)).join(', ');
+              const envSuffix = succeeded.some(
+                (r) => r.environment === 'staging',
+              )
+                ? ' (staging)'
+                : '';
+              setShareNotice({
+                tone: 'success',
+                text: `Saved & shared “${saved.name}” with ${names}${envSuffix}.`,
+              });
+            } else {
+              const errMsg = failed
+                .map(
+                  (r) => `${labelOf(r.target)}: ${r.error ?? 'Unknown error'}`,
+                )
+                .join('; ');
+              setShareNotice({
+                tone: 'error',
+                text: `Saved locally, but sharing failed (${errMsg}).`,
+              });
+            }
+          }
           if (searchScope === 'online') {
             setSearchScope('local');
             setQuery('');
@@ -714,6 +846,48 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
           setDeletingItem(null);
         }}
       />
+
+      {previewImage &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Product image: ${previewImage.title}`}
+            onClick={() => setPreviewImage(null)}
+            className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative flex max-w-md flex-col items-center gap-3"
+            >
+              <button
+                type="button"
+                onClick={() => setPreviewImage(null)}
+                aria-label="Close image preview"
+                className="absolute -top-3 -right-3 flex h-9 w-9 items-center justify-center rounded-full bg-neutral-900/90 text-white shadow-lg ring-1 ring-white/20 transition hover:bg-neutral-800"
+              >
+                <X className="h-4.5 w-4.5" aria-hidden="true" />
+              </button>
+              <img
+                src={previewImage.url}
+                alt={previewImage.title}
+                className="max-h-[75vh] max-w-[88vw] rounded-2xl bg-white object-contain shadow-2xl"
+              />
+              <div className="text-center">
+                <p className="text-sm font-semibold text-white">
+                  {previewImage.title}
+                </p>
+                {previewImage.subtitle && (
+                  <p className="mt-0.5 text-xs text-neutral-300">
+                    {previewImage.subtitle}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

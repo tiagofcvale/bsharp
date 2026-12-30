@@ -42,6 +42,7 @@ import { formatCents } from '@/domain/money';
 import { expandRecurringRules } from '@/engine/recurrence';
 import type { PinLockController } from '@/hooks/usePinLock';
 import type { AppTheme } from '@/hooks/useTheme';
+import { OpenFactsAccountsSection } from './OpenFactsAccountsSection';
 import {
   AnimatedContent,
   BeeEmptyState,
@@ -561,6 +562,9 @@ export function SettingsView({
           </div>
         </div>
       </section>
+
+      {/* Optional Open Facts Accounts (Food, Beauty, Products) */}
+      <OpenFactsAccountsSection />
 
       {/* Open Backups & Demo Mode Section */}
       <section className="border-t border-neutral-100 pt-6 dark:border-neutral-800/60">

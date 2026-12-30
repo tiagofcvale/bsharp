@@ -1,5 +1,5 @@
 import { findCatalogItemByBarcode } from '@/db/repositories';
-import type { CatalogItem } from '@/domain/models';
+import type { CatalogItem, ProductNutrition } from '@/domain/models';
 import type { Cents } from '@/domain/money';
 import { normalizeBarcode } from './barcode';
 import {
@@ -7,6 +7,19 @@ import {
   type OpenFoodFactsMetadata,
 } from './openFoodFacts';
 import { fetchOpenPricesLatestEur, type OpenPriceQuote } from './openPrices';
+import { fetchWorkerPrices, isPriceWorkerConfigured } from './priceWorker';
+
+async function fetchBestOnlinePrice(
+  barcode: string,
+): Promise<OpenPriceQuote | null> {
+  if (isPriceWorkerConfigured()) {
+    const workerQuotes = await fetchWorkerPrices(barcode);
+    if (workerQuotes.length > 0) {
+      return workerQuotes[0]!;
+    }
+  }
+  return fetchOpenPricesLatestEur(barcode);
+}
 
 export type LookupTier =
   | 'local-catalog'
@@ -22,6 +35,7 @@ export interface ProductLookupResult {
   brand?: string;
   category?: string;
   imageUrl?: string;
+  nutrition?: ProductNutrition;
   suggestedPriceCents?: Cents;
   suggestedStore?: string;
   suggestedCountryCode?: string;
@@ -53,7 +67,7 @@ export async function lookupProductByBarcode(
 
   const findLocal = deps.findLocalByBarcode ?? ((code) => findCatalogItemByBarcode(code));
   const fetchMetadata = deps.fetchMetadata ?? ((code) => fetchOpenFoodFactsProduct(code));
-  const fetchPrice = deps.fetchPrice ?? ((code) => fetchOpenPricesLatestEur(code));
+  const fetchPrice = deps.fetchPrice ?? ((code) => fetchBestOnlinePrice(code));
   const isOnline =
     deps.isOnline ??
     (() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
@@ -69,6 +83,7 @@ export async function lookupProductByBarcode(
       brand: localHit.brand,
       category: localHit.category,
       imageUrl: localHit.imageUrl,
+      nutrition: localHit.nutrition,
       suggestedPriceCents: localHit.currentPriceCents,
       needsPriceInput: false,
     };
@@ -97,6 +112,7 @@ export async function lookupProductByBarcode(
       brand: metadata.brand,
       category: metadata.category,
       imageUrl: metadata.imageUrl,
+      nutrition: metadata.nutrition,
       suggestedPriceCents: priceQuote.priceCents,
       suggestedStore: priceQuote.store,
       suggestedCountryCode: priceQuote.countryCode,
@@ -114,6 +130,7 @@ export async function lookupProductByBarcode(
       brand: metadata.brand,
       category: metadata.category,
       imageUrl: metadata.imageUrl,
+      nutrition: metadata.nutrition,
       needsPriceInput: true,
     };
   }
@@ -147,7 +164,7 @@ export async function resolveProductFromMetadata(
 ): Promise<ProductLookupResult> {
   const barcode = normalizeBarcode(metadata.barcode);
   const findLocal = deps.findLocalByBarcode ?? ((code) => findCatalogItemByBarcode(code));
-  const fetchPrice = deps.fetchPrice ?? ((code) => fetchOpenPricesLatestEur(code));
+  const fetchPrice = deps.fetchPrice ?? ((code) => fetchBestOnlinePrice(code));
   const isOnline =
     deps.isOnline ??
     (() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
@@ -179,6 +196,7 @@ export async function resolveProductFromMetadata(
       brand: metadata.brand,
       category: metadata.category,
       imageUrl: metadata.imageUrl,
+      nutrition: metadata.nutrition,
       suggestedPriceCents: priceQuote.priceCents,
       suggestedStore: priceQuote.store,
       suggestedCountryCode: priceQuote.countryCode,

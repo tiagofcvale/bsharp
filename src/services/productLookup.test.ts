@@ -45,6 +45,21 @@ describe('services/barcode & 3-tier productLookup (ADR-02, US-05)', () => {
           brands: 'Barilla, Barilla Italia',
           categories: 'Pastas, Dry Pasta',
           image_front_small_url: 'https://images.openfoodfacts.org/spaghetti.jpg',
+          nutriscore_grade: 'a',
+          nova_group: 1,
+          nutriments: {
+            'energy-kcal_100g': 359,
+            proteins_100g: 12.5,
+            carbohydrates_100g: 71.2,
+            sugars_100g: 3.5,
+            fat_100g: 2.0,
+            salt_100g: 0.01,
+          },
+          nutrient_levels: {
+            fat: 'low',
+            sugars: 'low',
+            salt: 'low',
+          },
         },
       }),
     }) as unknown as typeof fetch;
@@ -56,6 +71,24 @@ describe('services/barcode & 3-tier productLookup (ADR-02, US-05)', () => {
       brand: 'Barilla',
       category: 'Pastas',
       imageUrl: 'https://images.openfoodfacts.org/spaghetti.jpg',
+      nutrition: {
+        nutriScoreGrade: 'a',
+        novaGroup: 1,
+        energyKcal100g: 359,
+        proteins100g: 12.5,
+        carbohydrates100g: 71.2,
+        sugars100g: 3.5,
+        fat100g: 2,
+        saturatedFat100g: undefined,
+        fiber100g: undefined,
+        salt100g: 0,
+        nutrientLevels: {
+          fat: 'low',
+          saturatedFat: undefined,
+          sugars: 'low',
+          salt: 'low',
+        },
+      },
     });
 
     const pricesFetch = vi.fn().mockResolvedValue({
@@ -197,45 +230,87 @@ describe('services/barcode & 3-tier productLookup (ADR-02, US-05)', () => {
     });
   });
 
-  it('searches Open Food Facts scoped to Portugal and resolves selected metadata with Open Prices', async () => {
-    const searchFetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        hits: [
-          {
-            code: '5601012345678',
-            product_name: 'Leite Meio Gordo 1L',
-            brands: ['xx:mimosa', 'xx:lactogal'],
-            categories: ['en:dairies', 'en:semi-skimmed-milks'],
-            image_front_small_url: 'https://images.openfoodfacts.org/mimosa.jpg',
-          },
-          {
-            // Duplicate barcode should be deduplicated
-            code: '5601012345678',
-            product_name: 'Leite Meio Gordo 1L Duplicate',
-          },
-          {
-            // Missing name should be ignored
-            code: '5609999999991',
-            product_name: '   ',
-          },
-        ],
-      }),
+  it('searches Open Food Facts, Open Beauty Facts, and Open Products Facts together and resolves selected metadata with Open Prices', async () => {
+    const searchFetchMock = vi.fn().mockImplementation(async (rawUrl: string) => {
+      if (rawUrl.startsWith('https://search.openfoodfacts.org/search')) {
+        return {
+          ok: true,
+          json: async () => ({
+            hits: [
+              {
+                code: '5601012345678',
+                product_name: 'Leite Meio Gordo 1L',
+                brands: ['xx:mimosa', 'xx:lactogal'],
+                categories: ['en:dairies', 'en:semi-skimmed-milks'],
+                image_front_small_url:
+                  'https://images.openfoodfacts.org/mimosa.jpg',
+              },
+              {
+                // Duplicate barcode should be deduplicated
+                code: '5601012345678',
+                product_name: 'Leite Meio Gordo 1L Duplicate',
+              },
+              {
+                // Missing name should be ignored
+                code: '5609999999991',
+                product_name: '   ',
+              },
+            ],
+          }),
+        };
+      }
+      if (rawUrl.startsWith('https://world.openbeautyfacts.org/cgi/search.pl')) {
+        return {
+          ok: true,
+          json: async () => ({
+            products: [
+              {
+                code: '8001090662231',
+                product_name: 'Coconut Milk Shampoo',
+                brands: 'Herbal Essences',
+                categories: 'Hair care, Shampoos',
+              },
+            ],
+          }),
+        };
+      }
+      if (rawUrl.startsWith('https://world.openproductsfacts.org/cgi/search.pl')) {
+        return {
+          ok: true,
+          json: async () => ({
+            products: [
+              {
+                code: '3086124000291',
+                product_name: 'Bic évolution hb',
+                brands: 'BiC',
+                categories: 'Pencils, Office supplies',
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: false };
     });
 
     const results = await searchOpenFoodFactsProducts('Mimosa', {
       fetchFn: searchFetchMock as unknown as typeof fetch,
     });
 
-    expect(searchFetchMock).toHaveBeenCalledTimes(1);
-    const calledUrl = new URL(String(searchFetchMock.mock.calls[0]?.[0] ?? ''));
-    expect(calledUrl.origin + calledUrl.pathname).toBe(
-      'https://search.openfoodfacts.org/search',
+    expect(searchFetchMock).toHaveBeenCalledTimes(3);
+    const calledUrls = searchFetchMock.mock.calls.map((c) => new URL(String(c[0])));
+    const foodUrl = calledUrls.find(
+      (u) => u.origin === 'https://search.openfoodfacts.org',
     );
-    expect(calledUrl.searchParams.get('q')).toBe(
+    expect(foodUrl?.searchParams.get('q')).toBe(
       '(Mimosa) AND countries:"en:portugal"',
     );
-    expect(calledUrl.searchParams.get('langs')).toBe('pt,en');
+    expect(foodUrl?.searchParams.get('langs')).toBe('pt,en');
+    expect(
+      calledUrls.some((u) => u.origin === 'https://world.openbeautyfacts.org'),
+    ).toBe(true);
+    expect(
+      calledUrls.some((u) => u.origin === 'https://world.openproductsfacts.org'),
+    ).toBe(true);
 
     expect(results).toEqual([
       {
@@ -244,6 +319,20 @@ describe('services/barcode & 3-tier productLookup (ADR-02, US-05)', () => {
         brand: 'Mimosa',
         category: 'Semi skimmed milks',
         imageUrl: 'https://images.openfoodfacts.org/mimosa.jpg',
+      },
+      {
+        barcode: '8001090662231',
+        name: 'Coconut Milk Shampoo',
+        brand: 'Herbal Essences',
+        category: 'Hair care',
+        imageUrl: undefined,
+      },
+      {
+        barcode: '3086124000291',
+        name: 'Bic évolution hb',
+        brand: 'BiC',
+        category: 'Pencils',
+        imageUrl: undefined,
       },
     ]);
 

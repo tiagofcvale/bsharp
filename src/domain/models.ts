@@ -72,6 +72,27 @@ export interface PricePoint {
   store?: string;
 }
 
+export type NutrientLevel = 'low' | 'moderate' | 'high';
+
+export interface ProductNutrition {
+  nutriScoreGrade?: 'a' | 'b' | 'c' | 'd' | 'e';
+  novaGroup?: 1 | 2 | 3 | 4;
+  energyKcal100g?: number;
+  proteins100g?: number;
+  carbohydrates100g?: number;
+  sugars100g?: number;
+  fat100g?: number;
+  saturatedFat100g?: number;
+  fiber100g?: number;
+  salt100g?: number;
+  nutrientLevels?: {
+    fat?: NutrientLevel;
+    saturatedFat?: NutrientLevel;
+    sugars?: NutrientLevel;
+    salt?: NutrientLevel;
+  };
+}
+
 export interface CatalogItem {
   id: string;
   barcode?: string;
@@ -79,6 +100,7 @@ export interface CatalogItem {
   brand?: string;
   category?: string;
   imageUrl?: string;
+  nutrition?: ProductNutrition;
   currentPriceCents: Cents;
   priceHistory: PricePoint[];
   createdAt: string;

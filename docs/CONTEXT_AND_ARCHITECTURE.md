@@ -26,14 +26,33 @@ This document captures the problem statement, engineering constraints, Architect
 - **Decision:** Build an **Offline-First Progressive Web App (PWA)** using `React + Vite + TypeScript`, served statically over `HTTPS` via **GitHub Pages**, storing **100% of user data on-device** inside `IndexedDB` (`Dexie.js`).
 - **Future Escape Hatch:** If native Android capabilities (e.g., bypassing browser CORS or listening to OS notifications) are ever needed, the exact same `React + Vite` codebase can be packaged into a native Android `.apk` using **Capacitor** without rewriting the application.
 
-### ADR-02: Three-Tier Hybrid Strategy for Real Store Prices
+### ADR-02: Three-Tier Hybrid Strategy for Real Store Prices & Online Search
 - **Context:** Major retail chains and supermarkets rarely expose official public consumer APIs, and client-side HTML scraping is brittle and blocked by browser CORS policies and anti-bot protections.
-- **Decision:** Implement product identification and pricing through a **3-tier lookup pipeline**:
+- **Decision:** Implement product identification and pricing through a **3-tier lookup pipeline** plus a dedicated **Online Search** tab for at-home catalog building:
   1. **Local Personal Catalog (`IndexedDB`):** Highest priority (`0ms`, works 100% offline). Stores every previously scanned or manually created item alongside its historical price log.
   2. **CORS-Enabled Open Public APIs:**
-     - **Open Food Facts API:** Retrieves product name, brand, and thumbnail from `EAN-13` / `EAN-8` barcodes.
-     - **Open Prices API:** Fetches crowdsourced real-world retail prices (`EUR`) where available.
-  3. **Frictionless 1-Tap Shelf Fallback:** When a scanned product is recognized by *Open Food Facts* but lacks a recent local price in *Open Prices*, the UI auto-fills the product metadata and immediately focuses the numeric price keypad so the user can enter the shelf price in one second—persisting it locally for all future simulations and tracking price inflation over time.
+     - **Open Food Facts Product API (`/api/v2/product/{barcode}`):** Retrieves product name, brand, category, and thumbnail from `EAN-13` / `EAN-8` barcodes.
+     - **Open Food Facts Search-a-licious API (`https://search.openfoodfacts.org/search`):** Powers full-text product/brand discovery on the **Online** tab (since `/api/v2/search` ignores free-text `search_terms`). Queries are Lucene-sanitized, scoped to Portugal (`countries:"en:portugal"`, `langs=pt,en`), and fetch up to 25 deduplicated results per search.
+     - **Open Prices API (`https://prices.openfoodfacts.org/api/v1/prices`):** Fetches crowdsourced real-world retail prices (`EUR`), prioritizing Portugal (`PT`) locations when available.
+  3. **Frictionless 1-Tap Shelf Fallback:** When a scanned or online-discovered product is recognized by *Open Food Facts* but lacks a recent local price in *Open Prices*, the UI auto-fills the product metadata and immediately focuses the numeric price keypad so the user can enter the shelf price in one second—persisting it locally for all future simulations and tracking price inflation over time.
+
+#### Online Search Flow (`Catalog → Online` Tab)
+
+```mermaid
+flowchart TD
+    A["User selects Online tab & types query (≥ 2 chars)"] --> B["400 ms debounce + stale-request guard"]
+    B --> C["GET search.openfoodfacts.org/search<br/>q=(sanitized) AND countries:'en:portugal' · langs=pt,en · page_size=25"]
+    C --> D["Deduplicate by barcode & normalize taxonomy tags<br/>(brands, categories, thumbnails)"]
+    D --> E["Display results paginated 5 per page<br/>with ‹ / › navigation arrows"]
+    E -->|"+ Add"| F["resolveProductFromMetadata()"]
+    F --> G{"Barcode already in<br/>Local Catalog?"}
+    G -- "Yes" --> H["Prefill CatalogItemModal<br/>with local item & price"]
+    G -- "No" --> I["GET prices.openfoodfacts.org/api/v1/prices<br/>(prefer PT EUR quote)"]
+    I --> J["Prefill CatalogItemModal<br/>(auto-focus price if none found)"]
+    H --> K["User confirms price → upsertCatalogItem()<br/>(saved to My Catalog only, not auto-added to Simulator)"]
+    J --> K
+    K --> L["Auto-switch to My Catalog tab & clear search<br/>(user manually adds to Simulator plan via basket icon)"]
+```
 
 ### ADR-03: Exact Financial Arithmetic via Integer Cents
 - **Context:** Standard IEEE-754 floating-point numbers (`number` in JavaScript/TypeScript) introduce precision errors in monetary calculations (e.g., `0.1 + 0.2 !== 0.3`).
@@ -48,6 +67,28 @@ This document captures the problem statement, engineering constraints, Architect
 ### ADR-05: Brand Identity & High-Contrast Honeycomb Theme (`B#`)
 - **Context:** A personal daily-use tool and portfolio project benefits from a memorable identity that also solves real ergonomic challenges (such as reading financial status quickly under bright supermarket lighting in *Shop Mode*).
 - **Decision:** Adopt the **B# (`BSharp`)** identity—combining a developer nod (`C#`/`F#`), exact cent precision (*Be Sharp*), and a **Bee / Honeycomb** visual metaphor (*Charcoal + Honey Gold + Warm Cream*, documented in [DESIGN.md](./DESIGN.md)).
+
+### ADR-06: Optional Cloudflare Worker Companion (PT Price Lookup & Open Food Facts Contributions)
+- **Context:** As a static GitHub Pages PWA, B# cannot safely embed private API keys or Open Food Facts contributor credentials in client-side JavaScript, nor can it bypass browser CORS on legacy write endpoints (`product_jqm2.pl`) or non-CORS retail price sources.
+- **Decision:** Keep B# 100% functional without any backend, while supporting an **optional, zero-cost Cloudflare Worker** (configured via `VITE_PRICE_WORKER_URL`, detailed in [price_worker_idea.md](./price_worker_idea.md)) with two capabilities:
+  1. **Portuguese Supermarket Price Lookup (`GET /v1/prices?barcode={ean}`):** Caches normalized integer-cent store quotes in Cloudflare KV (12–24h TTL) and enriches Tier 2 lookups with automatic fallback to Open Prices.
+  2. **Opt-In Open Food Facts / Open Prices Contributions (`POST /v1/contribute/product` & `POST /v1/contribute/price`):** Lets users explicitly opt in to sharing valid GS1-barcoded products and verified shelf prices back to the open database server-to-server (keeping `OFF_USER_ID` / `OFF_PASSWORD` in Worker secrets, enforcing GS1 validation and rate limits, and never transmitting financial data). When the Worker is not configured, B# falls back to zero-backend external contribution links in `CatalogItemModal`.
+
+```mermaid
+flowchart LR
+    PWA["B# PWA (Static GitHub Pages)"]
+    IDB[("IndexedDB\n(Local-First)")]
+    Worker["Optional Cloudflare Worker\n(CORS · KV Cache · Secrets)"]
+    OFF["Open Food Facts /\nOpen Prices"]
+    Prices["Upstream PT\nPrice Source"]
+
+    PWA -->|"All personal finance\n& catalog writes"| IDB
+    PWA -->|"Read-only GET (CORS)"| OFF
+    PWA -.->|"GET /v1/prices (optional)"| Worker
+    PWA -.->|"Opt-in POST /v1/contribute/*"| Worker
+    Worker -->|"Cached lookup"| Prices
+    Worker -->|"Server-to-server POST"| OFF
+```
 
 ---
 

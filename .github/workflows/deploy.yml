@@ -41,6 +41,8 @@ jobs:
         run: npm run test:run
 
       - name: Fazer build da aplicação
+        env:
+          VITE_PRICE_WORKER_URL: ${{ secrets.VITE_PRICE_WORKER_URL }}
         run: npm run build
 
       - name: Configurar GitHub Pages

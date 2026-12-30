@@ -49,6 +49,8 @@ describe('CatalogView & SimulatorView (Phase 7 — US-05, US-06, US-07)', () => 
           name: 'Sumo de Laranja 1L',
           brand: 'Compal',
           category: 'Bebidas',
+          imageUrl:
+            'https://images.openfoodfacts.org/images/products/560/109/988/7766/front_pt.3.200.jpg',
         },
       ]);
     const resolveSpy = vi
@@ -59,6 +61,13 @@ describe('CatalogView & SimulatorView (Phase 7 — US-05, US-06, US-07)', () => 
         name: 'Sumo de Laranja 1L',
         brand: 'Compal',
         category: 'Bebidas',
+        nutrition: {
+          nutriScoreGrade: 'c',
+          novaGroup: 3,
+          energyKcal100g: 44,
+          sugars100g: 9.8,
+          nutrientLevels: { sugars: 'moderate' },
+        },
         suggestedPriceCents: 189,
         suggestedStore: 'Auchan',
         suggestedCountryCode: 'PT',
@@ -98,6 +107,31 @@ describe('CatalogView & SimulatorView (Phase 7 — US-05, US-06, US-07)', () => 
       });
       expect(searchSpy).toHaveBeenCalledWith('Compal');
 
+      // Tapping the thumbnail opens the high-res image lightbox and closes cleanly
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: /Enlarge image of Sumo de Laranja 1L/i,
+        }),
+      );
+      const previewDialog = screen.getByRole('dialog', {
+        name: /Product image: Sumo de Laranja 1L/i,
+      });
+      expect(previewDialog).toBeInTheDocument();
+      expect(
+        screen.getByAltText('Sumo de Laranja 1L'),
+      ).toHaveAttribute(
+        'src',
+        'https://images.openfoodfacts.org/images/products/560/109/988/7766/front_pt.3.400.jpg',
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: /Close image preview/i }),
+      );
+      expect(
+        screen.queryByRole('dialog', {
+          name: /Product image: Sumo de Laranja 1L/i,
+        }),
+      ).not.toBeInTheDocument();
+
       fireEvent.click(
         screen.getByRole('button', {
           name: /Add Sumo de Laranja 1L from Open Food Facts/i,
@@ -114,6 +148,18 @@ describe('CatalogView & SimulatorView (Phase 7 — US-05, US-06, US-07)', () => 
       expect(
         screen.queryByText(/Also add directly to What-If Simulator/i),
       ).not.toBeInTheDocument();
+
+      // Nutrition disclosure starts collapsed by default and expands on click
+      const nutritionToggle = screen.getByRole('button', {
+        name: /Nutrition \(per 100g\)/i,
+      });
+      expect(nutritionToggle).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByText('44 kcal')).not.toBeInTheDocument();
+
+      fireEvent.click(nutritionToggle);
+      expect(nutritionToggle).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByText('44 kcal')).toBeInTheDocument();
+      expect(screen.getByText('9.8 g')).toBeInTheDocument();
 
       // Confirming & saving from Online search saves and returns to My Catalog with search cleared
       fireEvent.click(screen.getByRole('button', { name: /Confirm & Save/i }));
@@ -186,6 +232,58 @@ describe('CatalogView & SimulatorView (Phase 7 — US-05, US-06, US-07)', () => 
     } finally {
       searchSpy.mockRestore();
     }
+  });
+
+  it('shows Open Food Facts & Open Prices share links only for valid GS1 barcodes in CatalogItemModal', () => {
+    const demo = buildDemoSnapshot('2026-12-24');
+
+    render(
+      <CatalogView
+        today="2026-12-24"
+        catalogItems={demo.catalogItems}
+        baskets={demo.baskets}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Add Manual Item/i }));
+
+    // Empty barcode -> no share links
+    expect(
+      screen.queryByRole('link', { name: /Open Food Facts/i }),
+    ).not.toBeInTheDocument();
+
+    const barcodeInput = screen.getByLabelText(/EAN Barcode/i);
+
+    // Invalid check digit -> no share links
+    fireEvent.change(barcodeInput, { target: { value: '8076809513754' } });
+    expect(
+      screen.queryByRole('link', { name: /Open Food Facts/i }),
+    ).not.toBeInTheDocument();
+
+    // Valid EAN-13 barcode -> all 4 open database links appear
+    fireEvent.change(barcodeInput, { target: { value: '8076809513753' } });
+    const offLink = screen.getByRole('link', { name: /Open Food Facts/i });
+    const obfLink = screen.getByRole('link', { name: /Open Beauty Facts/i });
+    const opfLink = screen.getByRole('link', { name: /Open Products Facts/i });
+    const pricesLink = screen.getByRole('link', { name: /Open Prices/i });
+    expect(offLink).toHaveAttribute(
+      'href',
+      'https://world.openfoodfacts.org/product/8076809513753',
+    );
+    expect(obfLink).toHaveAttribute(
+      'href',
+      'https://world.openbeautyfacts.org/product/8076809513753',
+    );
+    expect(opfLink).toHaveAttribute(
+      'href',
+      'https://world.openproductsfacts.org/product/8076809513753',
+    );
+    expect(pricesLink).toHaveAttribute(
+      'href',
+      'https://prices.openfoodfacts.org/products/8076809513753',
+    );
+    expect(offLink).toHaveAttribute('target', '_blank');
+    expect(pricesLink).toHaveAttribute('target', '_blank');
   });
 
   it('renders What-If baskets, standalone planned items, and opens purchase reconciliation dialog', () => {

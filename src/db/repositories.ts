@@ -4,6 +4,7 @@ import type {
   CatalogItem,
   CsvImportProfile,
   PlannedItem,
+  ProductNutrition,
   RecurringFrequency,
   RecurringRule,
   ShopCartItem,
@@ -61,7 +62,8 @@ export function buildUpdatedCatalogRecord(
     name: string;
     brand?: string;
     category?: string;
-    imageUrl?: string;
+    imageUrl?: string | null;
+    nutrition?: ProductNutrition;
     priceCents: Cents;
     store?: string;
   },
@@ -78,7 +80,8 @@ export function buildUpdatedCatalogRecord(
   const cleanBarcode = input.barcode?.trim() || undefined;
   const cleanBrand = input.brand?.trim() || undefined;
   const cleanCategory = input.category?.trim() || undefined;
-  const cleanImageUrl = input.imageUrl?.trim() || undefined;
+  const cleanImageUrl =
+    input.imageUrl === null ? undefined : input.imageUrl?.trim() || undefined;
 
   if (!existing) {
     return {
@@ -88,6 +91,7 @@ export function buildUpdatedCatalogRecord(
       brand: cleanBrand,
       category: cleanCategory,
       imageUrl: cleanImageUrl,
+      nutrition: input.nutrition,
       currentPriceCents: input.priceCents,
       priceHistory: [
         {
@@ -120,7 +124,11 @@ export function buildUpdatedCatalogRecord(
     name: cleanName,
     brand: cleanBrand ?? existing.brand,
     category: cleanCategory ?? existing.category,
-    imageUrl: cleanImageUrl ?? existing.imageUrl,
+    imageUrl:
+      input.imageUrl === null
+        ? undefined
+        : cleanImageUrl ?? existing.imageUrl,
+    nutrition: input.nutrition ?? existing.nutrition,
     currentPriceCents: input.priceCents,
     priceHistory: nextHistory,
     updatedAt: nowIso,
@@ -554,7 +562,8 @@ export async function upsertCatalogItem(
     name: string;
     brand?: string;
     category?: string;
-    imageUrl?: string;
+    imageUrl?: string | null;
+    nutrition?: ProductNutrition;
     priceCents: Cents;
     store?: string;
   },
