@@ -1,0 +1,18 @@
+name = "bsharp-worker"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+# Comma-separated list of allowed browser origins
+ALLOWED_ORIGINS = "https://your-username.github.io,http://localhost:5173"
+# Use "staging" (world.openfoodfacts.net) while testing, then switch to "production" (world.openfoodfacts.org)
+OFF_ENV = "staging"
+CONTRIB_DAILY_CAP = "30"
+USER_AGENT = "BSharp/1.0 (https://github.com/your-username/bsharp)"
+
+# Create with: npx wrangler kv namespace create PRICE_CACHE
+[[kv_namespaces]]
+binding = "PRICE_CACHE"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
