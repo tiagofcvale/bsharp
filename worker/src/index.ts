@@ -96,6 +96,7 @@ function resolveTargetHost(target: OpenFactsTarget, isProd: boolean): string {
 const DEFAULT_USER_AGENT = 'BSharp/1.0 (https://github.com/tiagofcvale/bsharp)';
 const RATE_LIMIT_MAX_PER_HOUR = 20;
 const DEFAULT_GLOBAL_DAILY_CAP = 30;
+const MAX_UPLOAD_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB cap
 
 function parseAllowedOrigins(raw?: string): string[] {
   if (!raw) return [];
@@ -571,6 +572,141 @@ async function handleContributeProduct(
   );
 }
 
+async function handleContributeImage(
+  request: Request,
+  env: WorkerEnv,
+  corsHeaders: Record<string, string>,
+  fetchFn: typeof fetch,
+): Promise<Response> {
+  const rateLimit = await checkRateLimit(request, env);
+  if (!rateLimit.allowed) {
+    return jsonResponse(
+      { error: rateLimit.reason ?? 'Rate limit exceeded. Try again later.' },
+      429,
+      corsHeaders,
+    );
+  }
+
+  let incomingForm: FormData;
+  try {
+    incomingForm = await request.formData();
+  } catch {
+    return jsonResponse(
+      { error: 'Expected multipart/form-data body.' },
+      400,
+      corsHeaders,
+    );
+  }
+
+  const target = parseTarget(String(incomingForm.get('target') ?? ''));
+  const userId = String(incomingForm.get('userId') ?? '').trim();
+  const password = String(incomingForm.get('password') ?? '');
+  const barcode = normalizeBarcode(String(incomingForm.get('barcode') ?? ''));
+  const imageEntry = incomingForm.get('image');
+
+  if (!target) {
+    return jsonResponse(
+      { error: 'Invalid target (expected "food", "beauty", or "products").' },
+      400,
+      corsHeaders,
+    );
+  }
+  if (!userId || !password) {
+    return jsonResponse(
+      { error: 'Account credentials are required.' },
+      401,
+      corsHeaders,
+    );
+  }
+  if (!isValidRetailBarcode(barcode) || !hasValidGs1CheckDigit(barcode)) {
+    return jsonResponse(
+      { error: 'A valid GS1 retail barcode (EAN-8/13/UPC) is required.' },
+      400,
+      corsHeaders,
+    );
+  }
+  if (
+    !imageEntry ||
+    typeof imageEntry === 'string' ||
+    typeof imageEntry.size !== 'number' ||
+    imageEntry.size === 0
+  ) {
+    return jsonResponse({ error: 'Image file is required.' }, 400, corsHeaders);
+  }
+  if (imageEntry.size > MAX_UPLOAD_IMAGE_BYTES) {
+    return jsonResponse(
+      { error: 'Image exceeds 2 MB limit.' },
+      413,
+      corsHeaders,
+    );
+  }
+
+  const isProd = env.OFF_ENV?.toLowerCase() === 'production';
+  const baseHost = resolveTargetHost(target, isProd);
+
+  const outbound = new FormData();
+  outbound.set('code', barcode);
+  outbound.set('imagefield', 'front');
+  outbound.set('user_id', userId);
+  outbound.set('password', password);
+  outbound.set('imgupload_front', imageEntry, `${barcode}.jpg`);
+
+  const offHeaders: Record<string, string> = {
+    Accept: 'application/json',
+    'User-Agent': env.USER_AGENT || DEFAULT_USER_AGENT,
+  };
+  if (!isProd) {
+    offHeaders.Authorization = `Basic ${btoa('off:off')}`;
+  }
+
+  const offRes = await fetchFn(`${baseHost}/cgi/product_image_upload.pl`, {
+    method: 'POST',
+    headers: offHeaders,
+    body: outbound,
+  });
+
+  if (offRes.status === 401 || offRes.status === 403) {
+    return jsonResponse(
+      { error: 'Incorrect Open Facts username or password.' },
+      401,
+      corsHeaders,
+    );
+  }
+
+  if (!offRes.ok) {
+    return jsonResponse(
+      { error: `Image upload rejected (HTTP ${offRes.status}).` },
+      502,
+      corsHeaders,
+    );
+  }
+
+  const offPayload = (await offRes.json().catch(() => ({}))) as {
+    status?: string;
+    error?: string;
+    imgid?: string | number;
+  };
+
+  if (offPayload.status && offPayload.status !== 'status ok') {
+    return jsonResponse(
+      { error: offPayload.error || 'Open Facts did not accept the image.' },
+      502,
+      corsHeaders,
+    );
+  }
+
+  return jsonResponse(
+    {
+      status: 'uploaded',
+      target,
+      barcode,
+      environment: isProd ? 'production' : 'staging',
+    },
+    200,
+    corsHeaders,
+  );
+}
+
 export async function handleRequest(
   request: Request,
   env: WorkerEnv,
@@ -616,6 +752,10 @@ export async function handleRequest(
 
   if (request.method === 'POST' && url.pathname === '/v1/contribute/product') {
     return handleContributeProduct(request, env, corsHeaders, fetchFn);
+  }
+
+  if (request.method === 'POST' && url.pathname === '/v1/contribute/image') {
+    return handleContributeImage(request, env, corsHeaders, fetchFn);
   }
 
   return jsonResponse({ error: 'Not found.' }, 404, corsHeaders);
