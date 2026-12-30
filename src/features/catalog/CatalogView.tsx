@@ -6,7 +6,6 @@ import {
   Globe,
   History,
   Package,
-  Pencil,
   Plus,
   ReceiptText,
   ScanBarcode,
@@ -426,27 +425,45 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
                       item.currentPriceCents,
                     )
                   : null;
+              const openEditItem = () => {
+                setLookupSeed(null);
+                setEditingItem(item);
+                setIsItemModalOpen(true);
+              };
               return (
                 <AnimatedContent
                   key={item.id}
                   as="li"
                   delay={Math.min(idx, 8) * 0.025}
-                  className="-mx-2 flex items-center justify-between gap-3 rounded-xl px-2 py-3 transition hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40"
+                  className="-mx-2 flex cursor-pointer items-center justify-between gap-3 rounded-xl px-2 py-3 transition hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40"
                 >
                   {/* Left: Optional Thumbnail + Product Name + Subtle Meta */}
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Edit ${item.name}`}
+                    onClick={openEditItem}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        openEditItem();
+                      }
+                    }}
+                    className="flex min-w-0 flex-1 items-center gap-3 text-left focus:outline-none"
+                  >
                     {item.imageUrl && (
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={(e) => {
+                          e.stopPropagation();
                           setPreviewImage({
                             url: toHighResProductImageUrl(item.imageUrl!),
                             title: item.name,
                             subtitle: [item.brand, item.category]
                               .filter(Boolean)
                               .join(' · '),
-                          })
-                        }
+                          });
+                        }}
                         aria-label={`Enlarge image of ${item.name}`}
                         title="Tap to enlarge"
                         className="group relative h-9 w-9 shrink-0 cursor-zoom-in overflow-hidden rounded-lg border border-neutral-200/70 bg-white transition hover:ring-2 hover:ring-[var(--brand-honey)]/60 focus:ring-2 focus:ring-[var(--brand-honey)] focus:outline-none dark:border-neutral-800 dark:bg-neutral-900"
@@ -476,7 +493,10 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
                         {historyLen > 0 && (
                           <button
                             type="button"
-                            onClick={() => setHistoryItem(item)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setHistoryItem(item);
+                            }}
                             aria-label={`Price history for ${item.name}`}
                             className="inline-flex items-center gap-0.5 font-mono text-[10px] tabular-nums text-[var(--text-muted)] opacity-75 transition hover:text-[var(--text-primary)] hover:opacity-100"
                           >
@@ -488,9 +508,12 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
                     </div>
                   </div>
 
-                  {/* Right: Price + Small Variation Badge + Compact Add-to-Plan + Edit/Delete */}
+                  {/* Right: Price + Small Variation Badge + Compact Add-to-Plan + Delete */}
                   <div className="flex shrink-0 items-center gap-2">
-                    <div className="flex items-center gap-1.5">
+                    <div
+                      onClick={openEditItem}
+                      className="flex items-center gap-1.5"
+                    >
                       {delta &&
                         delta.direction !== 'same' &&
                         delta.percentChange !== null && (
@@ -513,7 +536,10 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
 
                     <button
                       type="button"
-                      onClick={() => setPlanItem(item)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPlanItem(item);
+                      }}
                       aria-label={`Add ${item.name} to plan`}
                       title="Add to Plan"
                       className="flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-200 bg-white text-[var(--text-muted)] transition hover:border-[var(--brand-honey)]/50 hover:text-[var(--brand-honey-text)] dark:border-neutral-800 dark:bg-neutral-900"
@@ -521,28 +547,17 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
                       <ShoppingBasket className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
 
-                    <div className="flex items-center gap-0.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setLookupSeed(null);
-                          setEditingItem(item);
-                          setIsItemModalOpen(true);
-                        }}
-                        aria-label={`Edit ${item.name}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)]/75 transition hover:bg-neutral-200/60 hover:text-[var(--text-primary)] dark:hover:bg-neutral-800"
-                      >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeletingItem(item)}
-                        aria-label={`Delete ${item.name}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)]/75 transition hover:bg-neutral-200/60 hover:text-[var(--status-critical)] dark:hover:bg-neutral-800"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeletingItem(item);
+                      }}
+                      aria-label={`Delete ${item.name}`}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)]/75 transition hover:bg-neutral-200/60 hover:text-[var(--status-critical)] dark:hover:bg-neutral-800"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
                   </div>
                 </AnimatedContent>
               );
@@ -608,94 +623,123 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
                 {paginatedOnlineResults.map((product, idx) => {
                   const existingLocal = localByBarcode.get(product.barcode);
                   const isResolving = resolvingOnlineBarcode === product.barcode;
+                  const isDisabled = resolvingOnlineBarcode !== null;
+                  const handleRowAction = () => {
+                    if (existingLocal) {
+                      setLookupSeed(null);
+                      setEditingItem(existingLocal);
+                      setIsItemModalOpen(true);
+                    } else if (!isDisabled) {
+                      void handleSelectOnlineProduct(product);
+                    }
+                  };
                   return (
                     <AnimatedContent
                       key={product.barcode}
                       as="li"
                       delay={Math.min(idx, 8) * 0.02}
-                      className="-mx-2 flex items-center justify-between gap-3 rounded-xl px-2 py-2.5 transition hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40"
+                      className="-mx-2 rounded-xl transition hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40"
                     >
-                      <div className="flex min-w-0 flex-1 items-center gap-3">
-                        {product.imageUrl ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setPreviewImage({
-                                url: toHighResProductImageUrl(product.imageUrl!),
-                                title: product.name,
-                                subtitle: [product.brand, product.category]
-                                  .filter(Boolean)
-                                  .join(' · '),
-                              })
-                            }
-                            aria-label={`Enlarge image of ${product.name}`}
-                            title="Tap to enlarge"
-                            className="group relative h-9 w-9 shrink-0 cursor-zoom-in overflow-hidden rounded-lg border border-neutral-200/70 bg-white transition hover:ring-2 hover:ring-[var(--brand-honey)]/60 focus:ring-2 focus:ring-[var(--brand-honey)] focus:outline-none dark:border-neutral-800 dark:bg-neutral-900"
-                          >
-                            <img
-                              src={product.imageUrl}
-                              alt=""
-                              loading="lazy"
-                              className="h-full w-full object-cover transition duration-200 group-hover:scale-105"
-                            />
-                          </button>
-                        ) : (
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-200/60 bg-[#FEF7E6]/70 text-[var(--brand-honey-text)] dark:border-neutral-800 dark:bg-neutral-900 dark:text-[var(--brand-nectar)]">
-                            <Package className="h-4 w-4" aria-hidden="true" />
-                          </div>
-                        )}
-
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-[var(--text-primary)]">
-                            {product.name}
-                          </p>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
-                            <span>
-                              {[product.brand, product.category]
-                                .filter(Boolean)
-                                .join(' · ') || 'Open Food Facts'}
-                            </span>
-                            <span className="font-mono text-[10px] tabular-nums opacity-70">
-                              {product.barcode}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        {existingLocal ? (
-                          <>
-                            <span className="rounded-md bg-[#10B981]/10 px-2 py-1 text-[10px] font-semibold text-[#047857] dark:text-[#34D399]">
-                              Saved
-                            </span>
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        aria-disabled={!existingLocal && isDisabled}
+                        aria-label={
+                          existingLocal
+                            ? `Edit ${existingLocal.name}`
+                            : `Add ${product.name} from Open Food Facts`
+                        }
+                        onClick={handleRowAction}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleRowAction();
+                          }
+                        }}
+                        className={`flex cursor-pointer items-center justify-between gap-3 px-2 py-2.5 focus:outline-none ${
+                          !existingLocal && isDisabled ? 'opacity-60' : ''
+                        }`}
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                          {product.imageUrl ? (
                             <button
                               type="button"
-                              onClick={() => setPlanItem(existingLocal)}
-                              aria-label={`Add ${existingLocal.name} to plan`}
-                              title="Add to Plan"
-                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-200 bg-white text-[var(--text-muted)] transition hover:border-[var(--brand-honey)]/50 hover:text-[var(--brand-honey-text)] dark:border-neutral-800 dark:bg-neutral-900"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setPreviewImage({
+                                  url: toHighResProductImageUrl(product.imageUrl!),
+                                  title: product.name,
+                                  subtitle: [product.brand, product.category]
+                                    .filter(Boolean)
+                                    .join(' · '),
+                                });
+                              }}
+                              aria-label={`Enlarge image of ${product.name}`}
+                              title="Tap to enlarge"
+                              className="group relative h-9 w-9 shrink-0 cursor-zoom-in overflow-hidden rounded-lg border border-neutral-200/70 bg-white transition hover:ring-2 hover:ring-[var(--brand-honey)]/60 focus:ring-2 focus:ring-[var(--brand-honey)] focus:outline-none dark:border-neutral-800 dark:bg-neutral-900"
                             >
-                              <ShoppingBasket className="h-3.5 w-3.5" aria-hidden="true" />
+                              <img
+                                src={product.imageUrl}
+                                alt=""
+                                loading="lazy"
+                                className="h-full w-full object-cover transition duration-200 group-hover:scale-105"
+                              />
                             </button>
-                          </>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={resolvingOnlineBarcode !== null}
-                            onClick={() => void handleSelectOnlineProduct(product)}
-                            aria-label={`Add ${product.name} from Open Food Facts`}
-                            className="inline-flex h-8 items-center gap-1 rounded-lg bg-[var(--brand-honey)] px-3 text-xs font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)] disabled:opacity-60"
-                          >
-                            {isResolving ? (
-                              <BeeLoader size="sm" />
-                            ) : (
-                              <>
-                                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                                Add
-                              </>
-                            )}
-                          </button>
-                        )}
+                          ) : (
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-200/60 bg-[#FEF7E6]/70 text-[var(--brand-honey-text)] dark:border-neutral-800 dark:bg-neutral-900 dark:text-[var(--brand-nectar)]">
+                              <Package className="h-4 w-4" aria-hidden="true" />
+                            </div>
+                          )}
+
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium text-[var(--text-primary)]">
+                              {product.name}
+                            </p>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
+                              <span>
+                                {[product.brand, product.category]
+                                  .filter(Boolean)
+                                  .join(' · ') || 'Open Food Facts'}
+                              </span>
+                              <span className="font-mono text-[10px] tabular-nums opacity-70">
+                                {product.barcode}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {existingLocal ? (
+                            <>
+                              <span className="rounded-md bg-[#10B981]/10 px-2 py-1 text-[10px] font-semibold text-[#047857] dark:text-[#34D399]">
+                                Saved
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setPlanItem(existingLocal);
+                                }}
+                                aria-label={`Add ${existingLocal.name} to plan`}
+                                title="Add to Plan"
+                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-200 bg-white text-[var(--text-muted)] transition hover:border-[var(--brand-honey)]/50 hover:text-[var(--brand-honey-text)] dark:border-neutral-800 dark:bg-neutral-900"
+                              >
+                                <ShoppingBasket className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            </>
+                          ) : (
+                            <span className="inline-flex h-8 items-center gap-1 px-2 text-xs font-semibold text-[var(--brand-honey-text)] dark:text-[var(--brand-nectar)]">
+                              {isResolving ? (
+                                <BeeLoader size="sm" />
+                              ) : (
+                                <>
+                                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Add
+                                </>
+                              )}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </AnimatedContent>
                   );
