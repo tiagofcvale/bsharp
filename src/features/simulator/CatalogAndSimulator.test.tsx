@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import * as dbModule from '@/db';
 import { buildDemoSnapshot } from '@/db/demoData';
 import { computeForecast, resolveHorizonEndDate } from '@/engine/forecast';
 import { CatalogView } from '@/features/catalog';
@@ -65,6 +66,20 @@ describe('CatalogView & SimulatorView (Phase 7 — US-05, US-06, US-07)', () => 
         needsPriceInput: false,
       });
 
+    const upsertSpy = vi
+      .spyOn(dbModule, 'upsertCatalogItem')
+      .mockResolvedValue({
+        id: 'cat-compal',
+        barcode: '5601099887766',
+        name: 'Sumo de Laranja 1L',
+        brand: 'Compal',
+        category: 'Bebidas',
+        currentPriceCents: 189,
+        priceHistory: [{ priceCents: 189, recordedAt: '2026-12-24T10:00:00Z' }],
+        createdAt: '2026-12-24T10:00:00Z',
+        updatedAt: '2026-12-24T10:00:00Z',
+      });
+
     try {
       render(
         <CatalogView
@@ -74,10 +89,9 @@ describe('CatalogView & SimulatorView (Phase 7 — US-05, US-06, US-07)', () => 
         />,
       );
 
+      fireEvent.click(screen.getByRole('tab', { name: /Online/i }));
       const searchInput = screen.getByLabelText('Search local catalog');
       fireEvent.change(searchInput, { target: { value: 'Compal' } });
-
-      fireEvent.click(screen.getByRole('button', { name: /Search PT/i }));
 
       await waitFor(() => {
         expect(screen.getByText('Sumo de Laranja 1L')).toBeInTheDocument();
@@ -97,9 +111,80 @@ describe('CatalogView & SimulatorView (Phase 7 — US-05, US-06, US-07)', () => 
       });
       expect(resolveSpy).toHaveBeenCalledTimes(1);
       expect(screen.getByText(/Auchan · PT · 2026-12-22/i)).toBeInTheDocument();
+      expect(
+        screen.queryByText(/Also add directly to What-If Simulator/i),
+      ).not.toBeInTheDocument();
+
+      // Confirming & saving from Online search saves and returns to My Catalog with search cleared
+      fireEvent.click(screen.getByRole('button', { name: /Confirm & Save/i }));
+      await waitFor(() => {
+        expect(upsertSpy).toHaveBeenCalledTimes(1);
+        expect(
+          screen.getByRole('tab', { name: /My Catalog/i }),
+        ).toHaveAttribute('aria-selected', 'true');
+      });
+      expect(searchInput).toHaveValue('');
     } finally {
       searchSpy.mockRestore();
       resolveSpy.mockRestore();
+      upsertSpy.mockRestore();
+    }
+  });
+
+  it('paginates online PT search results 5 per page with previous/next arrows', async () => {
+    const demo = buildDemoSnapshot('2026-12-24');
+    const sevenProducts = Array.from({ length: 7 }, (_, i) => ({
+      barcode: `560100000000${i + 1}`,
+      name: `Leite PT ${i + 1}`,
+      brand: 'Mimosa',
+      category: 'Milks',
+    }));
+
+    const searchSpy = vi
+      .spyOn(services, 'searchOpenFoodFactsProducts')
+      .mockResolvedValue(sevenProducts);
+
+    try {
+      render(
+        <CatalogView
+          today="2026-12-24"
+          catalogItems={demo.catalogItems}
+          baskets={demo.baskets}
+        />,
+      );
+
+      // Switch directly to the Online tab and type a query
+      fireEvent.click(screen.getByRole('tab', { name: /Online/i }));
+      const searchInput = screen.getByLabelText('Search local catalog');
+      fireEvent.change(searchInput, { target: { value: 'Leite' } });
+
+      await waitFor(() => {
+        expect(screen.getByText('Leite PT 1')).toBeInTheDocument();
+      });
+      expect(screen.getByText('Leite PT 5')).toBeInTheDocument();
+      expect(screen.queryByText('Leite PT 6')).not.toBeInTheDocument();
+
+      const prevBtn = screen.getByRole('button', {
+        name: /Previous online search page/i,
+      });
+      const nextBtn = screen.getByRole('button', {
+        name: /Next online search page/i,
+      });
+      expect(prevBtn).toBeDisabled();
+      expect(nextBtn).toBeEnabled();
+
+      fireEvent.click(nextBtn);
+      expect(screen.getByText('Leite PT 6')).toBeInTheDocument();
+      expect(screen.getByText('Leite PT 7')).toBeInTheDocument();
+      expect(screen.queryByText('Leite PT 1')).not.toBeInTheDocument();
+      expect(nextBtn).toBeDisabled();
+      expect(prevBtn).toBeEnabled();
+
+      fireEvent.click(prevBtn);
+      expect(screen.getByText('Leite PT 1')).toBeInTheDocument();
+      expect(screen.queryByText('Leite PT 6')).not.toBeInTheDocument();
+    } finally {
+      searchSpy.mockRestore();
     }
   });
 

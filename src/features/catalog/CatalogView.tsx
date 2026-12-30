@@ -1,5 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ChevronLeft,
+  ChevronRight,
   Globe,
   History,
   Package,
@@ -41,8 +43,14 @@ export interface CatalogViewProps {
   baskets: readonly Basket[];
 }
 
+const ONLINE_RESULTS_PER_PAGE = 5;
+const ONLINE_SEARCH_DEBOUNCE_MS = 400;
+
+type SearchScope = 'local' | 'online';
+
 export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) {
   const [query, setQuery] = useState('');
+  const [searchScope, setSearchScope] = useState<SearchScope>('local');
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
   const [isLookingUp, setIsLookingUp] = useState(false);
@@ -60,10 +68,12 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
   const [onlineSearchedQuery, setOnlineSearchedQuery] = useState<string | null>(
     null,
   );
+  const [onlinePage, setOnlinePage] = useState(1);
   const [isSearchingOnline, setIsSearchingOnline] = useState(false);
   const [resolvingOnlineBarcode, setResolvingOnlineBarcode] = useState<
     string | null
   >(null);
+  const searchRequestIdRef = useRef(0);
 
   const plannedBaskets = useMemo(
     () => baskets.filter((b) => b.status === 'planned'),
@@ -114,20 +124,56 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
     }
   };
 
-  const handleOnlineSearch = async () => {
-    if (!canSearchOnline || !isOnline || isSearchingOnline) {
-      return;
-    }
-    const targetQuery = trimmedQuery;
+  const onlineTotalPages = Math.max(
+    1,
+    Math.ceil(onlineResults.length / ONLINE_RESULTS_PER_PAGE),
+  );
+  const safeOnlinePage = Math.min(onlinePage, onlineTotalPages);
+  const paginatedOnlineResults = useMemo(() => {
+    const start = (safeOnlinePage - 1) * ONLINE_RESULTS_PER_PAGE;
+    return onlineResults.slice(start, start + ONLINE_RESULTS_PER_PAGE);
+  }, [onlineResults, safeOnlinePage]);
+
+  const shouldAutoSearchOnline =
+    searchScope === 'online' && canSearchOnline && isOnline;
+
+  const runOnlineSearch = useCallback(async (targetQuery: string) => {
+    const requestId = ++searchRequestIdRef.current;
     setIsSearchingOnline(true);
     try {
       const results = await searchOpenFoodFactsProducts(targetQuery);
+      if (searchRequestIdRef.current !== requestId) {
+        return;
+      }
       setOnlineResults(results);
+      setOnlinePage(1);
       setOnlineSearchedQuery(targetQuery);
     } finally {
-      setIsSearchingOnline(false);
+      if (searchRequestIdRef.current === requestId) {
+        setIsSearchingOnline(false);
+      }
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!shouldAutoSearchOnline) {
+      return;
+    }
+    if (onlineSearchedQuery === trimmedQuery) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      void runOnlineSearch(trimmedQuery);
+    }, ONLINE_SEARCH_DEBOUNCE_MS);
+
+    return () => clearTimeout(timer);
+  }, [
+    shouldAutoSearchOnline,
+    onlineSearchedQuery,
+    trimmedQuery,
+    runOnlineSearch,
+  ]);
 
   const handleSelectOnlineProduct = async (product: OpenFoodFactsMetadata) => {
     setResolvingOnlineBarcode(product.barcode);
@@ -144,28 +190,41 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
   return (
     <div className="space-y-8">
       {/* Clean Borderless Top Search Bar + Integrated Scan & Add */}
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            aria-label="Search local catalog"
-            placeholder="Search product, brand, or EAN barcode…"
-            value={query}
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              aria-label="Search local catalog"
+              placeholder={
+                searchScope === 'online'
+                  ? 'Search online by product or brand…'
+                  : 'Search product, brand, or EAN barcode…'
+              }
+              value={query}
             onChange={(e) => {
-              setQuery(e.target.value);
-              if (onlineSearchedQuery !== null) {
+              const nextQuery = e.target.value;
+              setQuery(nextQuery);
+              if (onlineSearchedQuery !== nextQuery.trim()) {
+                searchRequestIdRef.current += 1;
                 setOnlineSearchedQuery(null);
                 setOnlineResults([]);
+                setOnlinePage(1);
+                setIsSearchingOnline(false);
               }
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && canSearchOnline && filteredItems.length === 0) {
+              if (
+                e.key === 'Enter' &&
+                shouldAutoSearchOnline &&
+                onlineSearchedQuery !== trimmedQuery
+              ) {
                 e.preventDefault();
-                void handleOnlineSearch();
+                void runOnlineSearch(trimmedQuery);
               }
             }}
             className="h-11 w-full rounded-xl border border-amber-200/70 bg-white pr-3.5 pl-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--brand-honey)] focus:ring-2 focus:ring-amber-500/25 focus:outline-none dark:border-neutral-800 dark:bg-neutral-900/60 dark:focus:bg-neutral-900"
@@ -213,36 +272,90 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
         >
           <Plus className="h-4.5 w-4.5" aria-hidden="true" />
         </button>
+        </div>
+
+        {/* Compact Source Switcher: My Catalog | Online */}
+        <div className="flex items-center justify-between gap-2">
+          <div
+            role="tablist"
+            aria-label="Catalog search source"
+            className="inline-flex rounded-xl border border-neutral-200/80 bg-neutral-100/70 p-0.5 dark:border-neutral-800 dark:bg-neutral-900/70"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={searchScope === 'local'}
+              onClick={() => setSearchScope('local')}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-[10px] px-3 text-xs font-semibold transition ${
+                searchScope === 'local'
+                  ? 'bg-white text-[var(--text-primary)] shadow-xs dark:bg-neutral-800'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <span>My Catalog</span>
+              <span className="font-mono text-[10px] tabular-nums opacity-70">
+                {filteredItems.length}
+              </span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={searchScope === 'online'}
+              onClick={() => setSearchScope('online')}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-[10px] px-3 text-xs font-semibold transition ${
+                searchScope === 'online'
+                  ? 'bg-white text-[var(--text-primary)] shadow-xs dark:bg-neutral-800'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Globe
+                className="h-3.5 w-3.5 text-[var(--brand-honey-text)] dark:text-[var(--brand-nectar)]"
+                aria-hidden="true"
+              />
+              <span>Online</span>
+              {hasSearchedCurrentQuery && (
+                <span className="font-mono text-[10px] tabular-nums opacity-70">
+                  {onlineResults.length}
+                </span>
+              )}
+            </button>
+          </div>
+
+          {!isOnline && searchScope === 'online' && (
+            <span className="text-[11px] text-[var(--text-muted)]">Offline</span>
+          )}
+        </div>
       </div>
 
       {/* Open Borderless Personal Price Catalog */}
-      <section>
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-            Personal Price Catalog
-          </h2>
-          <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
-            {filteredItems.length} / {catalogItems.length}
-          </span>
-        </div>
-
-        {filteredItems.length === 0 ? (
-          <div className="mt-2">
-            <BeeEmptyState
-              compact
-              title={
-                catalogItems.length === 0
-                  ? 'Empty catalog'
-                  : 'No products found'
-              }
-              message={
-                catalogItems.length === 0
-                  ? 'Scan an EAN barcode or add a product manually to track prices.'
-                  : 'Try searching by another name, brand, or EAN barcode.'
-              }
-            />
+      {searchScope === 'local' && (
+        <section>
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+              Personal Price Catalog
+            </h2>
+            <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+              {filteredItems.length} / {catalogItems.length}
+            </span>
           </div>
-        ) : (
+
+          {filteredItems.length === 0 ? (
+            <div className="mt-2">
+              <BeeEmptyState
+                compact
+                title={
+                  catalogItems.length === 0
+                    ? 'Empty catalog'
+                    : 'No products found'
+                }
+                message={
+                  catalogItems.length === 0
+                    ? 'Scan an EAN barcode or add a product manually to track prices.'
+                    : 'Try searching by another name, brand, or EAN barcode.'
+                }
+              />
+            </div>
+          ) : (
           <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800/60">
             {filteredItems.map((item, idx) => {
               const historyLen = item.priceHistory.length;
@@ -350,11 +463,12 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
             })}
           </ul>
         )}
-      </section>
+        </section>
+      )}
 
-      {/* Online Open Food Facts (Portugal) Discovery for At-Home Planning */}
-      {canSearchOnline && (
-        <section aria-label="Search Open Food Facts Portugal">
+      {/* Online Open Food Facts Discovery */}
+      {searchScope === 'online' && (
+        <section aria-label="Discover Online">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
               <Globe
@@ -362,8 +476,9 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
                 aria-hidden="true"
               />
               <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                Discover Online (PT)
+                Discover Online
               </h2>
+              {isSearchingOnline && <BeeLoader size="sm" />}
             </div>
             {hasSearchedCurrentQuery && (
               <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
@@ -373,114 +488,162 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
           </div>
 
           {!isOnline ? (
-            <p className="mt-2 rounded-xl border border-neutral-200/80 bg-neutral-50/70 px-3.5 py-2.5 text-xs text-[var(--text-muted)] dark:border-neutral-800 dark:bg-neutral-900/40">
-              You are offline. Reconnect to search Open Food Facts (Portugal).
-            </p>
-          ) : !hasSearchedCurrentQuery && !isSearchingOnline ? (
-            <div className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-amber-200/70 bg-[#FEF7E6]/60 px-3.5 py-2.5 dark:border-amber-500/20 dark:bg-amber-500/5">
-              <p className="min-w-0 truncate text-xs text-[var(--text-muted)]">
-                Find <span className="font-medium text-[var(--text-primary)]">“{trimmedQuery}”</span> in Open Food Facts (PT) &amp; save locally
-              </p>
-              <button
-                type="button"
-                onClick={() => void handleOnlineSearch()}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-[var(--brand-honey)] px-3 text-xs font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)]"
-              >
-                <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                Search PT
-              </button>
+            <div className="mt-2">
+              <BeeEmptyState
+                compact
+                title="You're offline"
+                message="Reconnect to search products online."
+              />
             </div>
-          ) : isSearchingOnline ? (
-            <div className="mt-2 flex items-center gap-2.5 rounded-xl border border-amber-200/60 bg-[#FEF7E6]/40 px-3.5 py-3 text-xs text-[var(--text-muted)] dark:border-neutral-800 dark:bg-neutral-900/40">
+          ) : !canSearchOnline ? (
+            <div className="mt-2">
+              <BeeEmptyState
+                compact
+                title="Start typing to search"
+                message="Search by product name or brand to discover items online."
+              />
+            </div>
+          ) : isSearchingOnline || !hasSearchedCurrentQuery ? (
+            <div className="mt-2 flex items-center gap-2.5 rounded-xl border border-neutral-200/70 bg-neutral-50/50 px-3.5 py-3 text-xs text-[var(--text-muted)] dark:border-neutral-800 dark:bg-neutral-900/40">
               <BeeLoader size="sm" />
-              <span>Searching Open Food Facts (Portugal)…</span>
+              <span>Searching online…</span>
             </div>
           ) : onlineResults.length === 0 ? (
-            <p className="mt-2 rounded-xl border border-neutral-200/80 bg-neutral-50/70 px-3.5 py-2.5 text-xs text-[var(--text-muted)] dark:border-neutral-800 dark:bg-neutral-900/40">
-              No Portuguese Open Food Facts matches for “{trimmedQuery}”. You can still add it manually above.
-            </p>
+            <div className="mt-2">
+              <BeeEmptyState
+                compact
+                title="No products found"
+                message="Try searching by another name or brand, or add it manually above."
+              />
+            </div>
           ) : (
-            <ul className="mt-2 divide-y divide-neutral-100 dark:divide-neutral-800/60">
-              {onlineResults.map((product, idx) => {
-                const existingLocal = localByBarcode.get(product.barcode);
-                const isResolving = resolvingOnlineBarcode === product.barcode;
-                return (
-                  <AnimatedContent
-                    key={product.barcode}
-                    as="li"
-                    delay={Math.min(idx, 8) * 0.02}
-                    className="-mx-2 flex items-center justify-between gap-3 rounded-xl px-2 py-2.5 transition hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40"
-                  >
-                    <div className="flex min-w-0 flex-1 items-center gap-3">
-                      {product.imageUrl ? (
-                        <img
-                          src={product.imageUrl}
-                          alt=""
-                          loading="lazy"
-                          className="h-9 w-9 shrink-0 rounded-lg border border-neutral-200/70 bg-white object-cover dark:border-neutral-800 dark:bg-neutral-900"
-                        />
-                      ) : (
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-200/60 bg-[#FEF7E6]/70 text-[var(--brand-honey-text)] dark:border-neutral-800 dark:bg-neutral-900 dark:text-[var(--brand-nectar)]">
-                          <Package className="h-4 w-4" aria-hidden="true" />
-                        </div>
-                      )}
+            <>
+              <ul className="mt-2 divide-y divide-neutral-100 dark:divide-neutral-800/60">
+                {paginatedOnlineResults.map((product, idx) => {
+                  const existingLocal = localByBarcode.get(product.barcode);
+                  const isResolving = resolvingOnlineBarcode === product.barcode;
+                  return (
+                    <AnimatedContent
+                      key={product.barcode}
+                      as="li"
+                      delay={Math.min(idx, 8) * 0.02}
+                      className="-mx-2 flex items-center justify-between gap-3 rounded-xl px-2 py-2.5 transition hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40"
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        {product.imageUrl ? (
+                          <img
+                            src={product.imageUrl}
+                            alt=""
+                            loading="lazy"
+                            className="h-9 w-9 shrink-0 rounded-lg border border-neutral-200/70 bg-white object-cover dark:border-neutral-800 dark:bg-neutral-900"
+                          />
+                        ) : (
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-200/60 bg-[#FEF7E6]/70 text-[var(--brand-honey-text)] dark:border-neutral-800 dark:bg-neutral-900 dark:text-[var(--brand-nectar)]">
+                            <Package className="h-4 w-4" aria-hidden="true" />
+                          </div>
+                        )}
 
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-[var(--text-primary)]">
-                          {product.name}
-                        </p>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
-                          <span>
-                            {[product.brand, product.category]
-                              .filter(Boolean)
-                              .join(' · ') || 'Open Food Facts'}
-                          </span>
-                          <span className="font-mono text-[10px] tabular-nums opacity-70">
-                            {product.barcode}
-                          </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-[var(--text-primary)]">
+                            {product.name}
+                          </p>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
+                            <span>
+                              {[product.brand, product.category]
+                                .filter(Boolean)
+                                .join(' · ') || 'Open Food Facts'}
+                            </span>
+                            <span className="font-mono text-[10px] tabular-nums opacity-70">
+                              {product.barcode}
+                            </span>
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      {existingLocal ? (
-                        <>
-                          <span className="rounded-md bg-[#10B981]/10 px-2 py-1 text-[10px] font-semibold text-[#047857] dark:text-[#34D399]">
-                            Saved
-                          </span>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {existingLocal ? (
+                          <>
+                            <span className="rounded-md bg-[#10B981]/10 px-2 py-1 text-[10px] font-semibold text-[#047857] dark:text-[#34D399]">
+                              Saved
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setPlanItem(existingLocal)}
+                              aria-label={`Add ${existingLocal.name} to plan`}
+                              title="Add to Plan"
+                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-200 bg-white text-[var(--text-muted)] transition hover:border-[var(--brand-honey)]/50 hover:text-[var(--brand-honey-text)] dark:border-neutral-800 dark:bg-neutral-900"
+                            >
+                              <ShoppingBasket className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </>
+                        ) : (
                           <button
                             type="button"
-                            onClick={() => setPlanItem(existingLocal)}
-                            aria-label={`Add ${existingLocal.name} to plan`}
-                            title="Add to Plan"
-                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-200 bg-white text-[var(--text-muted)] transition hover:border-[var(--brand-honey)]/50 hover:text-[var(--brand-honey-text)] dark:border-neutral-800 dark:bg-neutral-900"
+                            disabled={resolvingOnlineBarcode !== null}
+                            onClick={() => void handleSelectOnlineProduct(product)}
+                            aria-label={`Add ${product.name} from Open Food Facts`}
+                            className="inline-flex h-8 items-center gap-1 rounded-lg bg-[var(--brand-honey)] px-3 text-xs font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)] disabled:opacity-60"
                           >
-                            <ShoppingBasket className="h-3.5 w-3.5" aria-hidden="true" />
+                            {isResolving ? (
+                              <BeeLoader size="sm" />
+                            ) : (
+                              <>
+                                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                                Add
+                              </>
+                            )}
                           </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={resolvingOnlineBarcode !== null}
-                          onClick={() => void handleSelectOnlineProduct(product)}
-                          aria-label={`Add ${product.name} from Open Food Facts`}
-                          className="inline-flex h-8 items-center gap-1 rounded-lg bg-[var(--brand-honey)] px-3 text-xs font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)] disabled:opacity-60"
-                        >
-                          {isResolving ? (
-                            <BeeLoader size="sm" />
-                          ) : (
-                            <>
-                              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                              Add
-                            </>
-                          )}
-                        </button>
-                      )}
-                    </div>
-                  </AnimatedContent>
-                );
-              })}
-            </ul>
+                        )}
+                      </div>
+                    </AnimatedContent>
+                  );
+                })}
+              </ul>
+
+              {onlineTotalPages > 1 && (
+                <div className="mt-2 flex items-center justify-between border-t border-neutral-100 pt-2.5 dark:border-neutral-800/60">
+                  <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                    {(safeOnlinePage - 1) * ONLINE_RESULTS_PER_PAGE + 1}–
+                    {Math.min(
+                      safeOnlinePage * ONLINE_RESULTS_PER_PAGE,
+                      onlineResults.length,
+                    )}{' '}
+                    / {onlineResults.length}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={safeOnlinePage <= 1}
+                      onClick={() =>
+                        setOnlinePage((prev) => Math.max(1, prev - 1))
+                      }
+                      aria-label="Previous online search page"
+                      title="Previous page"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-200 bg-white text-[var(--text-primary)] transition hover:border-[var(--brand-honey)]/60 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+                    >
+                      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <span className="min-w-[3.25rem] text-center font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                      {safeOnlinePage} / {onlineTotalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={safeOnlinePage >= onlineTotalPages}
+                      onClick={() =>
+                        setOnlinePage((prev) =>
+                          Math.min(onlineTotalPages, prev + 1),
+                        )
+                      }
+                      aria-label="Next online search page"
+                      title="Next page"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-200 bg-white text-[var(--text-primary)] transition hover:border-[var(--brand-honey)]/60 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+                    >
+                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </section>
       )}
@@ -506,8 +669,17 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
           setEditingItem(null);
           setLookupSeed(null);
         }}
-        today={today}
-        plannedBaskets={plannedBaskets}
+        onSaved={() => {
+          if (searchScope === 'online') {
+            setSearchScope('local');
+            setQuery('');
+            searchRequestIdRef.current += 1;
+            setOnlineSearchedQuery(null);
+            setOnlineResults([]);
+            setOnlinePage(1);
+            setIsSearchingOnline(false);
+          }
+        }}
         editingItem={editingItem}
         lookupSeed={lookupSeed}
       />

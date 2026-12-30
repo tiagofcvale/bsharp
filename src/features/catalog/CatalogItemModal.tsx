@@ -1,16 +1,14 @@
 import { useState, type FormEvent } from 'react';
-import { addPlannedItem, upsertCatalogItem } from '@/db';
-import type { ISODateString } from '@/domain/dates';
-import type { Basket, CatalogItem } from '@/domain/models';
+import { upsertCatalogItem } from '@/db';
+import type { CatalogItem } from '@/domain/models';
 import { centsToInputString, parseCurrencyToCents, type Cents } from '@/domain/money';
 import type { LookupTier, ProductLookupResult } from '@/services';
-import { BottomSheet, CurrencyInput, HexCheckbox } from '@/components/ui';
+import { BottomSheet, CurrencyInput } from '@/components/ui';
 
 export interface CatalogItemModalProps {
   isOpen: boolean;
   onClose: () => void;
-  today: ISODateString;
-  plannedBaskets: readonly Basket[];
+  onSaved?: (saved: CatalogItem) => void;
   editingItem?: CatalogItem | null;
   lookupSeed?: ProductLookupResult | null;
 }
@@ -58,8 +56,7 @@ export function CatalogItemModal(props: CatalogItemModalProps) {
 
 function CatalogItemForm({
   onClose,
-  today,
-  plannedBaskets,
+  onSaved,
   editingItem,
   lookupSeed,
 }: CatalogItemModalProps) {
@@ -84,13 +81,6 @@ function CatalogItemForm({
   );
   const [priceCents, setPriceCents] = useState<Cents | null>(initialCents);
 
-  const [alsoAddToPlan, setAlsoAddToPlan] = useState(Boolean(lookupSeed));
-  const [planTarget, setPlanTarget] = useState<string>(
-    plannedBaskets[0]?.id ?? 'standalone',
-  );
-  const [planQuantity, setPlanQuantity] = useState('1');
-  const [planDate, setPlanDate] = useState<ISODateString>(today);
-
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -112,12 +102,6 @@ function CatalogItemForm({
       return;
     }
 
-    const qty = Number(planQuantity);
-    if (!editingItem && alsoAddToPlan && (!Number.isFinite(qty) || qty <= 0)) {
-      setError('Enter a quantity greater than 0 for the planned item.');
-      return;
-    }
-
     setIsSaving(true);
     try {
       const saved = await upsertCatalogItem({
@@ -131,23 +115,7 @@ function CatalogItemForm({
         store: lookupSeed?.suggestedStore,
       });
 
-      if (!editingItem && alsoAddToPlan) {
-        const selectedBasket =
-          planTarget !== 'standalone'
-            ? plannedBaskets.find((b) => b.id === planTarget)
-            : undefined;
-
-        await addPlannedItem({
-          basketId: selectedBasket?.id,
-          catalogItemId: saved.id,
-          barcode: saved.barcode,
-          name: saved.name,
-          quantity: qty,
-          unitPriceCents: saved.currentPriceCents,
-          scheduledDate: selectedBasket ? selectedBasket.targetDate : planDate,
-        });
-      }
-
+      onSaved?.(saved);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save catalog item.');
@@ -264,82 +232,6 @@ function CatalogItemForm({
           className={`${INPUT_CLASS} font-mono tabular-nums`}
         />
       </div>
-
-      {!editingItem && (
-        <div className="border-t border-neutral-100 pt-3.5 dark:border-neutral-800/70">
-          <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-[var(--text-primary)]">
-            <HexCheckbox
-              checked={alsoAddToPlan}
-              ariaLabel="Also add directly to What-If Simulator"
-              onChange={setAlsoAddToPlan}
-            />
-            Also add directly to What-If Simulator
-          </label>
-
-          {alsoAddToPlan && (
-            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="cat-plan-target"
-                  className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
-                >
-                  Destination
-                </label>
-                <select
-                  id="cat-plan-target"
-                  value={planTarget}
-                  onChange={(e) => setPlanTarget(e.target.value)}
-                  className={INPUT_CLASS}
-                >
-                  {plannedBaskets.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name} ({b.targetDate})
-                    </option>
-                  ))}
-                  <option value="standalone">Standalone Planned Expense</option>
-                </select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="cat-plan-qty"
-                  className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
-                >
-                  Quantity
-                </label>
-                <input
-                  id="cat-plan-qty"
-                  type="number"
-                  step="any"
-                  min="0.01"
-                  value={planQuantity}
-                  onChange={(e) => setPlanQuantity(e.target.value)}
-                  className={`${INPUT_CLASS} font-mono tabular-nums`}
-                />
-              </div>
-
-              {planTarget === 'standalone' && (
-                <div className="sm:col-span-2">
-                  <label
-                    htmlFor="cat-plan-date"
-                    className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
-                  >
-                    Scheduled Date
-                  </label>
-                  <input
-                    id="cat-plan-date"
-                    type="date"
-                    min={today}
-                    value={planDate}
-                    onChange={(e) => setPlanDate(e.target.value)}
-                    className={`${INPUT_CLASS} font-mono tabular-nums`}
-                  />
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
 
       {error && (
         <p role="alert" className="text-xs font-medium text-[var(--status-critical)]">

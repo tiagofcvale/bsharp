@@ -201,12 +201,12 @@ describe('services/barcode & 3-tier productLookup (ADR-02, US-05)', () => {
     const searchFetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
-        products: [
+        hits: [
           {
             code: '5601012345678',
             product_name: 'Leite Meio Gordo 1L',
-            brands: 'Mimosa, Lactogal',
-            categories: 'Laticínios, Leite',
+            brands: ['xx:mimosa', 'xx:lactogal'],
+            categories: ['en:dairies', 'en:semi-skimmed-milks'],
             image_front_small_url: 'https://images.openfoodfacts.org/mimosa.jpg',
           },
           {
@@ -228,16 +228,21 @@ describe('services/barcode & 3-tier productLookup (ADR-02, US-05)', () => {
     });
 
     expect(searchFetchMock).toHaveBeenCalledTimes(1);
-    const calledUrl = String(searchFetchMock.mock.calls[0]?.[0] ?? '');
-    expect(calledUrl).toContain('countries_tags=en%3Aportugal');
-    expect(calledUrl).toContain('search_terms=Mimosa');
+    const calledUrl = new URL(String(searchFetchMock.mock.calls[0]?.[0] ?? ''));
+    expect(calledUrl.origin + calledUrl.pathname).toBe(
+      'https://search.openfoodfacts.org/search',
+    );
+    expect(calledUrl.searchParams.get('q')).toBe(
+      '(Mimosa) AND countries:"en:portugal"',
+    );
+    expect(calledUrl.searchParams.get('langs')).toBe('pt,en');
 
     expect(results).toEqual([
       {
         barcode: '5601012345678',
         name: 'Leite Meio Gordo 1L',
         brand: 'Mimosa',
-        category: 'Laticínios',
+        category: 'Semi skimmed milks',
         imageUrl: 'https://images.openfoodfacts.org/mimosa.jpg',
       },
     ]);
