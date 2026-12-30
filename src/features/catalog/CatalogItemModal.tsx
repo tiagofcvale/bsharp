@@ -164,8 +164,14 @@ function CatalogItemForm({
             TIER_BADGES[lookupSeed.tier].className
           }`}
         >
-          {TIER_BADGES[lookupSeed.tier].label}
-          {lookupSeed.suggestedStore ? ` · ${lookupSeed.suggestedStore}` : ''}
+          {[
+            TIER_BADGES[lookupSeed.tier].label,
+            lookupSeed.suggestedStore,
+            lookupSeed.suggestedCountryCode,
+            lookupSeed.suggestedPriceDate,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </div>
       )}
 

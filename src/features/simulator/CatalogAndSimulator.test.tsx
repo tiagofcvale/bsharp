@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { buildDemoSnapshot } from '@/db/demoData';
 import { computeForecast, resolveHorizonEndDate } from '@/engine/forecast';
 import { CatalogView } from '@/features/catalog';
 import { SimulatorView } from '@/features/simulator';
+import * as services from '@/services';
 
 describe('CatalogView & SimulatorView (Phase 7 — US-05, US-06, US-07)', () => {
   it('searches local catalog items, displays price-change deltas, and opens history sheet', () => {
@@ -34,6 +35,72 @@ describe('CatalogView & SimulatorView (Phase 7 — US-05, US-06, US-07)', () => 
     expect(
       screen.getByRole('dialog', { name: /Price History · Extra Virgin Olive Oil 75cl/i }),
     ).toBeInTheDocument();
+  });
+
+  it('discovers products online (PT) from CatalogView and pre-fills CatalogItemModal', async () => {
+    const demo = buildDemoSnapshot('2026-12-24');
+
+    const searchSpy = vi
+      .spyOn(services, 'searchOpenFoodFactsProducts')
+      .mockResolvedValue([
+        {
+          barcode: '5601099887766',
+          name: 'Sumo de Laranja 1L',
+          brand: 'Compal',
+          category: 'Bebidas',
+        },
+      ]);
+    const resolveSpy = vi
+      .spyOn(services, 'resolveProductFromMetadata')
+      .mockResolvedValue({
+        tier: 'open-apis',
+        barcode: '5601099887766',
+        name: 'Sumo de Laranja 1L',
+        brand: 'Compal',
+        category: 'Bebidas',
+        suggestedPriceCents: 189,
+        suggestedStore: 'Auchan',
+        suggestedCountryCode: 'PT',
+        suggestedPriceDate: '2026-12-22',
+        needsPriceInput: false,
+      });
+
+    try {
+      render(
+        <CatalogView
+          today="2026-12-24"
+          catalogItems={demo.catalogItems}
+          baskets={demo.baskets}
+        />,
+      );
+
+      const searchInput = screen.getByLabelText('Search local catalog');
+      fireEvent.change(searchInput, { target: { value: 'Compal' } });
+
+      fireEvent.click(screen.getByRole('button', { name: /Search PT/i }));
+
+      await waitFor(() => {
+        expect(screen.getByText('Sumo de Laranja 1L')).toBeInTheDocument();
+      });
+      expect(searchSpy).toHaveBeenCalledWith('Compal');
+
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: /Add Sumo de Laranja 1L from Open Food Facts/i,
+        }),
+      );
+
+      await waitFor(() => {
+        expect(
+          screen.getByRole('dialog', { name: /Confirm Scanned Product/i }),
+        ).toBeInTheDocument();
+      });
+      expect(resolveSpy).toHaveBeenCalledTimes(1);
+      expect(screen.getByText(/Auchan · PT · 2026-12-22/i)).toBeInTheDocument();
+    } finally {
+      searchSpy.mockRestore();
+      resolveSpy.mockRestore();
+    }
   });
 
   it('renders What-If baskets, standalone planned items, and opens purchase reconciliation dialog', () => {

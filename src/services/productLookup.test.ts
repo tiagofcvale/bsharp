@@ -6,6 +6,8 @@ import {
   isValidRetailBarcode,
   lookupProductByBarcode,
   normalizeBarcode,
+  resolveProductFromMetadata,
+  searchOpenFoodFactsProducts,
 } from '@/services';
 
 const sampleLocalItem: CatalogItem = {
@@ -149,5 +151,120 @@ describe('services/barcode & 3-tier productLookup (ADR-02, US-05)', () => {
     expect(offlineFallback.tier).toBe('manual-fallback');
     expect(offlineFallback.needsPriceInput).toBe(true);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('prioritizes Portugal (PT) entries in Open Prices over newer non-PT Eurozone quotes', async () => {
+    const pricesFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        items: [
+          {
+            price: 2.15,
+            currency: 'EUR',
+            date: '2026-12-28',
+            location: {
+              osm_name: 'Carrefour',
+              osm_address_country: 'France',
+              osm_address_country_code: 'FR',
+            },
+          },
+          {
+            price: 1.49,
+            currency: 'EUR',
+            date: '2026-12-21',
+            location: {
+              osm_name: 'Continente Modelo',
+              osm_address_country: 'Portugal',
+              osm_address_country_code: 'PT',
+            },
+          },
+        ],
+      }),
+    }) as unknown as typeof fetch;
+
+    const quote = await fetchOpenPricesLatestEur('5601234567890', {
+      fetchFn: pricesFetch,
+    });
+
+    expect(quote).toEqual({
+      barcode: '5601234567890',
+      priceCents: 149,
+      currency: 'EUR',
+      date: '2026-12-21',
+      store: 'Continente Modelo',
+      countryCode: 'PT',
+      country: 'Portugal',
+    });
+  });
+
+  it('searches Open Food Facts scoped to Portugal and resolves selected metadata with Open Prices', async () => {
+    const searchFetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        products: [
+          {
+            code: '5601012345678',
+            product_name: 'Leite Meio Gordo 1L',
+            brands: 'Mimosa, Lactogal',
+            categories: 'Laticínios, Leite',
+            image_front_small_url: 'https://images.openfoodfacts.org/mimosa.jpg',
+          },
+          {
+            // Duplicate barcode should be deduplicated
+            code: '5601012345678',
+            product_name: 'Leite Meio Gordo 1L Duplicate',
+          },
+          {
+            // Missing name should be ignored
+            code: '5609999999991',
+            product_name: '   ',
+          },
+        ],
+      }),
+    });
+
+    const results = await searchOpenFoodFactsProducts('Mimosa', {
+      fetchFn: searchFetchMock as unknown as typeof fetch,
+    });
+
+    expect(searchFetchMock).toHaveBeenCalledTimes(1);
+    const calledUrl = String(searchFetchMock.mock.calls[0]?.[0] ?? '');
+    expect(calledUrl).toContain('countries_tags=en%3Aportugal');
+    expect(calledUrl).toContain('search_terms=Mimosa');
+
+    expect(results).toEqual([
+      {
+        barcode: '5601012345678',
+        name: 'Leite Meio Gordo 1L',
+        brand: 'Mimosa',
+        category: 'Laticínios',
+        imageUrl: 'https://images.openfoodfacts.org/mimosa.jpg',
+      },
+    ]);
+
+    const resolved = await resolveProductFromMetadata(results[0]!, {
+      findLocalByBarcode: async () => undefined,
+      isOnline: () => true,
+      fetchPrice: async () => ({
+        barcode: '5601012345678',
+        priceCents: 99,
+        currency: 'EUR',
+        date: '2026-12-22',
+        store: 'Pingo Doce',
+        countryCode: 'PT',
+        country: 'Portugal',
+      }),
+    });
+
+    expect(resolved).toMatchObject({
+      tier: 'open-apis',
+      barcode: '5601012345678',
+      name: 'Leite Meio Gordo 1L',
+      suggestedPriceCents: 99,
+      suggestedStore: 'Pingo Doce',
+      suggestedCountryCode: 'PT',
+      suggestedPriceDate: '2026-12-22',
+      needsPriceInput: false,
+    });
   });
 });

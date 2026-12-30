@@ -24,6 +24,8 @@ export interface ProductLookupResult {
   imageUrl?: string;
   suggestedPriceCents?: Cents;
   suggestedStore?: string;
+  suggestedCountryCode?: string;
+  suggestedPriceDate?: string;
   needsPriceInput: boolean;
 }
 
@@ -97,6 +99,8 @@ export async function lookupProductByBarcode(
       imageUrl: metadata.imageUrl,
       suggestedPriceCents: priceQuote.priceCents,
       suggestedStore: priceQuote.store,
+      suggestedCountryCode: priceQuote.countryCode,
+      suggestedPriceDate: priceQuote.date,
       needsPriceInput: false,
     };
   }
@@ -120,6 +124,8 @@ export async function lookupProductByBarcode(
       barcode,
       suggestedPriceCents: priceQuote.priceCents,
       suggestedStore: priceQuote.store,
+      suggestedCountryCode: priceQuote.countryCode,
+      suggestedPriceDate: priceQuote.date,
       needsPriceInput: false,
     };
   }
@@ -127,6 +133,67 @@ export async function lookupProductByBarcode(
   return {
     tier: 'manual-fallback',
     barcode,
+    needsPriceInput: true,
+  };
+}
+
+/**
+ * Resolves a product already selected from Open Food Facts search:
+ * checks the Local Catalog first, otherwise fetches only Open Prices (skipping redundant metadata fetch).
+ */
+export async function resolveProductFromMetadata(
+  metadata: OpenFoodFactsMetadata,
+  deps: ProductLookupDependencies = {},
+): Promise<ProductLookupResult> {
+  const barcode = normalizeBarcode(metadata.barcode);
+  const findLocal = deps.findLocalByBarcode ?? ((code) => findCatalogItemByBarcode(code));
+  const fetchPrice = deps.fetchPrice ?? ((code) => fetchOpenPricesLatestEur(code));
+  const isOnline =
+    deps.isOnline ??
+    (() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
+
+  if (barcode) {
+    const localHit = await findLocal(barcode);
+    if (localHit) {
+      return {
+        tier: 'local-catalog',
+        barcode,
+        catalogItem: localHit,
+        name: localHit.name,
+        brand: localHit.brand,
+        category: localHit.category,
+        imageUrl: localHit.imageUrl,
+        suggestedPriceCents: localHit.currentPriceCents,
+        needsPriceInput: false,
+      };
+    }
+  }
+
+  const priceQuote = barcode && isOnline() ? await fetchPrice(barcode) : null;
+
+  if (priceQuote) {
+    return {
+      tier: 'open-apis',
+      barcode,
+      name: metadata.name,
+      brand: metadata.brand,
+      category: metadata.category,
+      imageUrl: metadata.imageUrl,
+      suggestedPriceCents: priceQuote.priceCents,
+      suggestedStore: priceQuote.store,
+      suggestedCountryCode: priceQuote.countryCode,
+      suggestedPriceDate: priceQuote.date,
+      needsPriceInput: false,
+    };
+  }
+
+  return {
+    tier: 'open-apis-no-price',
+    barcode,
+    name: metadata.name,
+    brand: metadata.brand,
+    category: metadata.category,
+    imageUrl: metadata.imageUrl,
     needsPriceInput: true,
   };
 }

@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import {
+  Globe,
   History,
+  Package,
   Pencil,
   Plus,
   ReceiptText,
@@ -13,7 +15,13 @@ import { deleteCatalogItem } from '@/db';
 import type { ISODateString } from '@/domain/dates';
 import type { Basket, CatalogItem } from '@/domain/models';
 import { computePriceDelta } from '@/domain/money';
-import { lookupProductByBarcode, type ProductLookupResult } from '@/services';
+import {
+  lookupProductByBarcode,
+  resolveProductFromMetadata,
+  searchOpenFoodFactsProducts,
+  type OpenFoodFactsMetadata,
+  type ProductLookupResult,
+} from '@/services';
 import { BarcodeScannerModal } from '@/components/scanner/BarcodeScannerModal';
 import {
   AnimatedContent,
@@ -47,10 +55,37 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
   const [planItem, setPlanItem] = useState<CatalogItem | null>(null);
   const [deletingItem, setDeletingItem] = useState<CatalogItem | null>(null);
 
+  // Online Open Food Facts (Portugal) search state
+  const [onlineResults, setOnlineResults] = useState<OpenFoodFactsMetadata[]>([]);
+  const [onlineSearchedQuery, setOnlineSearchedQuery] = useState<string | null>(
+    null,
+  );
+  const [isSearchingOnline, setIsSearchingOnline] = useState(false);
+  const [resolvingOnlineBarcode, setResolvingOnlineBarcode] = useState<
+    string | null
+  >(null);
+
   const plannedBaskets = useMemo(
     () => baskets.filter((b) => b.status === 'planned'),
     [baskets],
   );
+
+  const localByBarcode = useMemo(() => {
+    const map = new Map<string, CatalogItem>();
+    for (const item of catalogItems) {
+      if (item.barcode) {
+        map.set(item.barcode, item);
+      }
+    }
+    return map;
+  }, [catalogItems]);
+
+  const trimmedQuery = query.trim();
+  const canSearchOnline = trimmedQuery.length >= 2;
+  const hasSearchedCurrentQuery =
+    canSearchOnline && onlineSearchedQuery === trimmedQuery;
+  const isOnline =
+    typeof navigator === 'undefined' ? true : navigator.onLine !== false;
 
   const filteredItems = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -79,6 +114,33 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
     }
   };
 
+  const handleOnlineSearch = async () => {
+    if (!canSearchOnline || !isOnline || isSearchingOnline) {
+      return;
+    }
+    const targetQuery = trimmedQuery;
+    setIsSearchingOnline(true);
+    try {
+      const results = await searchOpenFoodFactsProducts(targetQuery);
+      setOnlineResults(results);
+      setOnlineSearchedQuery(targetQuery);
+    } finally {
+      setIsSearchingOnline(false);
+    }
+  };
+
+  const handleSelectOnlineProduct = async (product: OpenFoodFactsMetadata) => {
+    setResolvingOnlineBarcode(product.barcode);
+    try {
+      const resolved = await resolveProductFromMetadata(product);
+      setEditingItem(null);
+      setLookupSeed(resolved);
+      setIsItemModalOpen(true);
+    } finally {
+      setResolvingOnlineBarcode(null);
+    }
+  };
+
   return (
     <div className="space-y-8">
       {/* Clean Borderless Top Search Bar + Integrated Scan & Add */}
@@ -93,7 +155,19 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
             aria-label="Search local catalog"
             placeholder="Search product, brand, or EAN barcode…"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              if (onlineSearchedQuery !== null) {
+                setOnlineSearchedQuery(null);
+                setOnlineResults([]);
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && canSearchOnline && filteredItems.length === 0) {
+                e.preventDefault();
+                void handleOnlineSearch();
+              }
+            }}
             className="h-11 w-full rounded-xl border border-amber-200/70 bg-white pr-3.5 pl-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--brand-honey)] focus:ring-2 focus:ring-amber-500/25 focus:outline-none dark:border-neutral-800 dark:bg-neutral-900/60 dark:focus:bg-neutral-900"
           />
         </div>
@@ -277,6 +351,139 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
           </ul>
         )}
       </section>
+
+      {/* Online Open Food Facts (Portugal) Discovery for At-Home Planning */}
+      {canSearchOnline && (
+        <section aria-label="Search Open Food Facts Portugal">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Globe
+                className="h-3.5 w-3.5 text-[var(--brand-honey-text)] dark:text-[var(--brand-nectar)]"
+                aria-hidden="true"
+              />
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                Discover Online (PT)
+              </h2>
+            </div>
+            {hasSearchedCurrentQuery && (
+              <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                {onlineResults.length} found
+              </span>
+            )}
+          </div>
+
+          {!isOnline ? (
+            <p className="mt-2 rounded-xl border border-neutral-200/80 bg-neutral-50/70 px-3.5 py-2.5 text-xs text-[var(--text-muted)] dark:border-neutral-800 dark:bg-neutral-900/40">
+              You are offline. Reconnect to search Open Food Facts (Portugal).
+            </p>
+          ) : !hasSearchedCurrentQuery && !isSearchingOnline ? (
+            <div className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-amber-200/70 bg-[#FEF7E6]/60 px-3.5 py-2.5 dark:border-amber-500/20 dark:bg-amber-500/5">
+              <p className="min-w-0 truncate text-xs text-[var(--text-muted)]">
+                Find <span className="font-medium text-[var(--text-primary)]">“{trimmedQuery}”</span> in Open Food Facts (PT) &amp; save locally
+              </p>
+              <button
+                type="button"
+                onClick={() => void handleOnlineSearch()}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-[var(--brand-honey)] px-3 text-xs font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)]"
+              >
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                Search PT
+              </button>
+            </div>
+          ) : isSearchingOnline ? (
+            <div className="mt-2 flex items-center gap-2.5 rounded-xl border border-amber-200/60 bg-[#FEF7E6]/40 px-3.5 py-3 text-xs text-[var(--text-muted)] dark:border-neutral-800 dark:bg-neutral-900/40">
+              <BeeLoader size="sm" />
+              <span>Searching Open Food Facts (Portugal)…</span>
+            </div>
+          ) : onlineResults.length === 0 ? (
+            <p className="mt-2 rounded-xl border border-neutral-200/80 bg-neutral-50/70 px-3.5 py-2.5 text-xs text-[var(--text-muted)] dark:border-neutral-800 dark:bg-neutral-900/40">
+              No Portuguese Open Food Facts matches for “{trimmedQuery}”. You can still add it manually above.
+            </p>
+          ) : (
+            <ul className="mt-2 divide-y divide-neutral-100 dark:divide-neutral-800/60">
+              {onlineResults.map((product, idx) => {
+                const existingLocal = localByBarcode.get(product.barcode);
+                const isResolving = resolvingOnlineBarcode === product.barcode;
+                return (
+                  <AnimatedContent
+                    key={product.barcode}
+                    as="li"
+                    delay={Math.min(idx, 8) * 0.02}
+                    className="-mx-2 flex items-center justify-between gap-3 rounded-xl px-2 py-2.5 transition hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40"
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      {product.imageUrl ? (
+                        <img
+                          src={product.imageUrl}
+                          alt=""
+                          loading="lazy"
+                          className="h-9 w-9 shrink-0 rounded-lg border border-neutral-200/70 bg-white object-cover dark:border-neutral-800 dark:bg-neutral-900"
+                        />
+                      ) : (
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-200/60 bg-[#FEF7E6]/70 text-[var(--brand-honey-text)] dark:border-neutral-800 dark:bg-neutral-900 dark:text-[var(--brand-nectar)]">
+                          <Package className="h-4 w-4" aria-hidden="true" />
+                        </div>
+                      )}
+
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-[var(--text-primary)]">
+                          {product.name}
+                        </p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
+                          <span>
+                            {[product.brand, product.category]
+                              .filter(Boolean)
+                              .join(' · ') || 'Open Food Facts'}
+                          </span>
+                          <span className="font-mono text-[10px] tabular-nums opacity-70">
+                            {product.barcode}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {existingLocal ? (
+                        <>
+                          <span className="rounded-md bg-[#10B981]/10 px-2 py-1 text-[10px] font-semibold text-[#047857] dark:text-[#34D399]">
+                            Saved
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setPlanItem(existingLocal)}
+                            aria-label={`Add ${existingLocal.name} to plan`}
+                            title="Add to Plan"
+                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-200 bg-white text-[var(--text-muted)] transition hover:border-[var(--brand-honey)]/50 hover:text-[var(--brand-honey-text)] dark:border-neutral-800 dark:bg-neutral-900"
+                          >
+                            <ShoppingBasket className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={resolvingOnlineBarcode !== null}
+                          onClick={() => void handleSelectOnlineProduct(product)}
+                          aria-label={`Add ${product.name} from Open Food Facts`}
+                          className="inline-flex h-8 items-center gap-1 rounded-lg bg-[var(--brand-honey)] px-3 text-xs font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)] disabled:opacity-60"
+                        >
+                          {isResolving ? (
+                            <BeeLoader size="sm" />
+                          ) : (
+                            <>
+                              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                              Add
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  </AnimatedContent>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
 
       <BarcodeScannerModal
         isOpen={isScannerOpen}
