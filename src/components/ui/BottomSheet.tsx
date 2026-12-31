@@ -71,7 +71,7 @@ export function BottomSheet({
               duration: prefersReducedMotion ? 0 : 0.16,
               ease: EASE_OUT,
             }}
-            className="max-h-[90svh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-neutral-200/80 bg-white p-5 shadow-xl sm:rounded-2xl sm:p-6 dark:border-neutral-800 dark:bg-neutral-950"
+            className="no-scrollbar max-h-[90svh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-neutral-200/80 bg-white p-5 shadow-xl sm:rounded-2xl sm:p-6 dark:border-neutral-800 dark:bg-neutral-950"
           >
             <div className="mb-5 flex items-start justify-between gap-3">
               <div className="min-w-0">

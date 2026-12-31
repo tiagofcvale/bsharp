@@ -39,6 +39,9 @@ describe('App Shell & 4-Tab Navigation (Phase 5 & 6)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Recurring' }));
     expect(screen.getByText('Recurring Commitments')).toBeInTheDocument();
+
+    // Open Settings modal from top navbar gear icon
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(screen.getByText('Backup Portability & Demo Mode')).toBeInTheDocument();
   });
 
@@ -72,7 +75,7 @@ describe('App Shell & 4-Tab Navigation (Phase 5 & 6)', () => {
   it('allows toggling Reduced Motion in Settings and persists it on the document', () => {
     render(<App />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Recurring' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     const toggle = screen.getByRole('switch', { name: 'Reduce animations' });
     expect(toggle).toHaveAttribute('aria-checked', 'false');
     expect(document.documentElement.dataset.reducedMotion).toBeUndefined();

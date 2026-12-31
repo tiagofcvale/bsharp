@@ -5,7 +5,7 @@ import {
   useReducedMotion,
   type MotionValue,
 } from 'framer-motion';
-import { Moon, ShoppingCart, Sun } from 'lucide-react';
+import { Moon, Settings, ShoppingCart, Sun } from 'lucide-react';
 import type { ShopSession } from '@/domain/models';
 import { calculateShopCartTotalCents } from '@/engine/shopMode';
 import type { AppTheme } from '@/hooks/useTheme';
@@ -17,6 +17,7 @@ export interface AppShellProps {
   onSelectTab: (tab: AppTabId) => void;
   theme: AppTheme;
   onToggleTheme: () => void;
+  onOpenSettings?: () => void;
   shopSession: ShopSession;
   onOpenShopMode?: () => void;
   hasOverduePlans?: boolean;
@@ -29,7 +30,7 @@ const TAB_TITLES: Record<AppTabId, string> = {
   forecast: 'Forecast',
   simulator: 'Simulator',
   catalog: 'Catalog',
-  settings: 'Recurring & Data',
+  settings: 'Recurring',
 };
 
 interface FlyingBee {
@@ -93,6 +94,7 @@ export function AppShell({
   onSelectTab,
   theme,
   onToggleTheme,
+  onOpenSettings,
   shopSession,
   onOpenShopMode,
   hasOverduePlans = false,
@@ -217,20 +219,34 @@ export function AppShell({
             </h1>
           </div>
 
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={
-              theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'
-            }
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[var(--text-muted)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-          >
-            {theme === 'light' ? (
-              <Moon className="h-4.5 w-4.5" aria-hidden="true" />
-            ) : (
-              <Sun className="h-4.5 w-4.5 text-[var(--brand-honey)]" aria-hidden="true" />
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={
+                theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'
+              }
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[var(--text-muted)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+            >
+              {theme === 'light' ? (
+                <Moon className="h-4.5 w-4.5" aria-hidden="true" />
+              ) : (
+                <Sun className="h-4.5 w-4.5 text-[var(--brand-honey)]" aria-hidden="true" />
+              )}
+            </button>
+
+            {onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                aria-label="Settings"
+                title="Settings"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[var(--text-muted)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+              >
+                <Settings className="h-4.5 w-4.5" aria-hidden="true" />
+              </button>
             )}
-          </button>
+          </div>
         </div>
 
         {/* Active Shop Mode Resume Bar */}

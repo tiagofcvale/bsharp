@@ -20,8 +20,8 @@ describe('PIN-Mode end-to-end flow (US-12 — Steps 4 & 5)', () => {
   it('enables PIN-Mode via Recurring tab (Info -> Proceed -> Enter -> Confirm), locks on leave, and unlocks with OK', async () => {
     render(<App />);
 
-    // Navigate to Recurring tab and click "Use PIN-Mode"
-    fireEvent.click(screen.getByRole('button', { name: 'Recurring' }));
+    // Open Settings modal from top navbar gear icon and click "Use PIN-Mode"
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('button', { name: /Use PIN-Mode/i }));
 
     // Info step shows short explanation with Return & Proceed

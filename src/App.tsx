@@ -10,7 +10,7 @@ import {
 import { CatalogView } from '@/features/catalog';
 import { ForecastView } from '@/features/forecast';
 import { PinLockScreen } from '@/features/security';
-import { SettingsView } from '@/features/settings';
+import { AppSettingsModal, SettingsView } from '@/features/settings';
 import { ShopModeStartModal, ShopModeView } from '@/features/shop-mode';
 import { SimulatorView } from '@/features/simulator';
 import { useBSharpData } from '@/hooks/useBSharpData';
@@ -49,6 +49,7 @@ export function App() {
     }
   }, []);
 
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isShopViewOpen, setIsShopViewOpen] = useState(false);
   const [shopStartConfig, setShopStartConfig] = useState<{
     open: boolean;
@@ -131,17 +132,6 @@ export function App() {
           today={state.today}
           horizonEndDate={state.horizonEndDate}
           recurringRules={state.recurringRules}
-          transactions={state.transactions}
-          baskets={state.baskets}
-          plannedItems={state.plannedItems}
-          csvProfiles={state.csvProfiles}
-          theme={theme}
-          onSetTheme={setTheme}
-          reducedMotion={reducedMotion}
-          onSetReducedMotion={setReducedMotion}
-          pinLock={pinLock}
-          storageStatus={state.storageStatus}
-          hasExistingData={hasExistingData}
         />
       ),
     },
@@ -188,6 +178,7 @@ export function App() {
         onSelectTab={handleSelectTab}
         theme={theme}
         onToggleTheme={toggleTheme}
+        onOpenSettings={() => setIsSettingsOpen(true)}
         shopSession={state.shopSession}
         onOpenShopMode={() => setIsShopViewOpen(true)}
         hasOverduePlans={state.forecast.overdue.hasOverduePlans}
@@ -207,9 +198,26 @@ export function App() {
           activeIndex={activeIndex}
           onChangeIndex={handleChangeIndex}
           progress={tabProgress}
-          disabled={shopStartConfig.open}
+          disabled={shopStartConfig.open || isSettingsOpen}
         />
       </AppShell>
+
+      <AppSettingsModal
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        today={state.today}
+        recurringRules={state.recurringRules}
+        transactions={state.transactions}
+        baskets={state.baskets}
+        plannedItems={state.plannedItems}
+        csvProfiles={state.csvProfiles}
+        theme={theme}
+        onSetTheme={setTheme}
+        reducedMotion={reducedMotion}
+        onSetReducedMotion={setReducedMotion}
+        pinLock={pinLock}
+        hasExistingData={hasExistingData}
+      />
 
       <ShopModeStartModal
         isOpen={shopStartConfig.open}

@@ -62,6 +62,47 @@ function toHighResProductImageUrl(url: string): string {
   return url.replace(/\.(100|200)(\.[a-z]+)$/i, '.400$2');
 }
 
+function HexCountBadge({
+  value,
+  active,
+}: {
+  value: number | string;
+  active: boolean;
+}) {
+  const display =
+    typeof value === 'number' && value > 99 ? '99+' : String(value);
+  const compactText = display.length >= 3 ? 'text-[8px]' : 'text-[10px]';
+
+  return (
+    <span className="relative inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center">
+      <svg
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+        className="absolute inset-0 h-full w-full"
+      >
+        <polygon
+          points="12,1.2 21.4,6.6 21.4,17.4 12,22.8 2.6,17.4 2.6,6.6"
+          strokeWidth="1.25"
+          className={
+            active
+              ? 'fill-black/14 stroke-black/20'
+              : 'fill-amber-500/14 stroke-amber-500/35 dark:fill-amber-400/15 dark:stroke-amber-400/35'
+          }
+        />
+      </svg>
+      <span
+        className={`relative font-mono leading-none tabular-nums ${compactText} ${
+          active
+            ? 'font-bold text-[#111111]'
+            : 'font-semibold text-[var(--brand-honey-text)] dark:text-[var(--brand-nectar)]'
+        }`}
+      >
+        {display}
+      </span>
+    </span>
+  );
+}
+
 export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) {
   const [query, setQuery] = useState('');
   const [searchScope, setSearchScope] = useState<SearchScope>('local');
@@ -227,23 +268,22 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
 
   return (
     <div className="space-y-8">
-      {/* Clean Borderless Top Search Bar + Integrated Scan & Add */}
-      <div className="space-y-3">
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              aria-label="Search local catalog"
-              placeholder={
-                searchScope === 'online'
-                  ? 'Search online by product or brand…'
-                  : 'Search product, brand, or EAN barcode…'
-              }
-              value={query}
+      {/* Clean Borderless Top Search Bar + Action Row */}
+      <div className="space-y-2.5">
+        <div className="relative w-full">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            aria-label="Search local catalog"
+            placeholder={
+              searchScope === 'online'
+                ? 'Search online by product or brand…'
+                : 'Search product, brand, or EAN barcode…'
+            }
+            value={query}
             onChange={(e) => {
               const nextQuery = e.target.value;
               setQuery(nextQuery);
@@ -269,99 +309,105 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
           />
         </div>
 
-        <button
-          type="button"
-          disabled={isLookingUp}
-          onClick={() => setIsScannerOpen(true)}
-          aria-label="Scan Barcode"
-          title="Scan Barcode"
-          className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--brand-honey)] px-3.5 text-xs font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)] disabled:opacity-60"
-        >
-          {isLookingUp ? (
-            <BeeLoader size="sm" />
-          ) : (
-            <>
-              <ScanBarcode className="h-4.5 w-4.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Scan</span>
-            </>
-          )}
-        </button>
+        <div className="grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            disabled={isLookingUp}
+            onClick={() => setIsScannerOpen(true)}
+            aria-label="Scan Barcode"
+            title="Scan Barcode"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[var(--brand-honey)] px-3 text-xs font-bold text-[#111111] transition hover:bg-[var(--brand-nectar)] disabled:opacity-60"
+          >
+            {isLookingUp ? (
+              <BeeLoader size="sm" />
+            ) : (
+              <>
+                <ScanBarcode className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Scan</span>
+              </>
+            )}
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setIsReceiptModalOpen(true)}
-          aria-label="Import Receipt"
-          title="Import Digital Receipt"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-white text-[var(--text-primary)] transition hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
-        >
-          <ReceiptText className="h-4.5 w-4.5" aria-hidden="true" />
-        </button>
+          <button
+            type="button"
+            onClick={() => setIsReceiptModalOpen(true)}
+            aria-label="Import Receipt"
+            title="Import Digital Receipt"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+          >
+            <ReceiptText className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Receipt</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            setEditingItem(null);
-            setLookupSeed(null);
-            setIsItemModalOpen(true);
-          }}
-          aria-label="Add Manual Item"
-          title="Add Manual Item"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-white text-[var(--text-primary)] transition hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
-        >
-          <Plus className="h-4.5 w-4.5" aria-hidden="true" />
-        </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingItem(null);
+              setLookupSeed(null);
+              setIsItemModalOpen(true);
+            }}
+            aria-label="Add Manual Item"
+            title="Add Manual Item"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+          >
+            <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Add</span>
+          </button>
         </div>
 
-        {/* Compact Source Switcher: My Catalog | Online */}
-        <div className="flex items-center justify-between gap-2">
+        {/* Thematic Honey Source Switcher: My Catalog | Online */}
+        <div className="flex items-center justify-end gap-2">
+          {!isOnline && searchScope === 'online' && (
+            <span className="text-[11px] text-[var(--text-muted)]">Offline</span>
+          )}
           <div
             role="tablist"
             aria-label="Catalog search source"
-            className="inline-flex rounded-xl border border-neutral-200/80 bg-neutral-100/70 p-0.5 dark:border-neutral-800 dark:bg-neutral-900/70"
+            className="inline-flex items-center gap-0.5 rounded-full border border-amber-300/70 bg-[#FEF8E2] p-0.5 shadow-2xs dark:border-amber-500/25 dark:bg-amber-950/25"
           >
             <button
               type="button"
               role="tab"
               aria-selected={searchScope === 'local'}
               onClick={() => setSearchScope('local')}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-[10px] px-3 text-xs font-semibold transition ${
+              className={`inline-flex h-8 items-center gap-1.5 rounded-full pr-2 pl-3 text-xs font-semibold transition-all ${
                 searchScope === 'local'
-                  ? 'bg-white text-[var(--text-primary)] shadow-xs dark:bg-neutral-800'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  ? 'bg-[var(--brand-honey)] font-bold text-[#111111] shadow-xs shadow-amber-500/25'
+                  : 'text-[var(--brand-honey-text)]/80 hover:text-[var(--text-primary)] dark:text-amber-200/70 dark:hover:text-amber-100'
               }`}
             >
               <span>My Catalog</span>
-              <span className="font-mono text-[10px] tabular-nums opacity-70">
-                {filteredItems.length}
-              </span>
+              <HexCountBadge
+                value={filteredItems.length}
+                active={searchScope === 'local'}
+              />
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={searchScope === 'online'}
               onClick={() => setSearchScope('online')}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-[10px] px-3 text-xs font-semibold transition ${
+              className={`inline-flex h-8 items-center gap-1.5 rounded-full pr-2 pl-3 text-xs font-semibold transition-all ${
                 searchScope === 'online'
-                  ? 'bg-white text-[var(--text-primary)] shadow-xs dark:bg-neutral-800'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  ? 'bg-[var(--brand-honey)] font-bold text-[#111111] shadow-xs shadow-amber-500/25'
+                  : 'text-[var(--brand-honey-text)]/80 hover:text-[var(--text-primary)] dark:text-amber-200/70 dark:hover:text-amber-100'
               }`}
             >
               <Globe
-                className="h-3.5 w-3.5 text-[var(--brand-honey-text)] dark:text-[var(--brand-nectar)]"
+                className={`h-3.5 w-3.5 ${
+                  searchScope === 'online'
+                    ? 'text-[#111111]'
+                    : 'text-[var(--brand-honey-text)] dark:text-[var(--brand-nectar)]'
+                }`}
                 aria-hidden="true"
               />
               <span>Online</span>
-              {hasSearchedCurrentQuery && (
-                <span className="font-mono text-[10px] tabular-nums opacity-70">
-                  {onlineResults.length}
-                </span>
-              )}
+              <HexCountBadge
+                value={hasSearchedCurrentQuery ? onlineResults.length : '–'}
+                active={searchScope === 'online'}
+              />
             </button>
           </div>
-
-          {!isOnline && searchScope === 'online' && (
-            <span className="text-[11px] text-[var(--text-muted)]">Offline</span>
-          )}
         </div>
       </div>
 

@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { buildDemoSnapshot } from '@/db/demoData';
 import { computeForecast, resolveHorizonEndDate } from '@/engine/forecast';
 import { ForecastView } from './ForecastView';
-import { SettingsView } from '@/features/settings';
+import { AppSettingsModal, SettingsView } from '@/features/settings';
 
 describe('ForecastView & SettingsView (Phase 6 — US-01..04, US-09)', () => {
   it('renders Forecast headline KPIs, transactions, and opens Transaction & Wallet modals', () => {
@@ -49,19 +49,26 @@ describe('ForecastView & SettingsView (Phase 6 — US-01..04, US-09)', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders Recurring rules, due horizon settlement actions, and Backup/Demo controls', () => {
+  it('renders Recurring rules, due horizon settlement actions, and Settings modal Backup/Demo controls', () => {
     const demo = buildDemoSnapshot('2026-12-24');
 
     render(
-      <SettingsView
-        today="2026-12-24"
-        horizonEndDate="2027-01-06"
-        recurringRules={demo.recurringRules}
-        theme="light"
-        onSetTheme={vi.fn()}
-        storageStatus="persisted"
-        hasExistingData={true}
-      />,
+      <>
+        <SettingsView
+          today="2026-12-24"
+          horizonEndDate="2027-01-06"
+          recurringRules={demo.recurringRules}
+        />
+        <AppSettingsModal
+          isOpen={true}
+          onClose={vi.fn()}
+          today="2026-12-24"
+          recurringRules={demo.recurringRules}
+          theme="light"
+          onSetTheme={vi.fn()}
+          hasExistingData={true}
+        />
+      </>,
     );
 
     expect(screen.getAllByText('Apartment Rent & Utilities').length).toBeGreaterThanOrEqual(1);

@@ -72,12 +72,16 @@ export function OpenFactsAccountsSection() {
       aria-label="Open Facts Account"
       className="border-t border-neutral-100 pt-6 dark:border-neutral-800/60"
     >
-      <div className="flex items-center gap-1.5">
-        <Globe
-          className="h-3.5 w-3.5 text-[var(--brand-honey-text)] dark:text-[var(--brand-nectar)]"
+      <div className="flex items-center gap-2">
+        <span
+          className="h-4 w-1 rounded-full bg-[var(--brand-honey)]"
           aria-hidden="true"
         />
-        <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+        <Globe
+          className="h-4 w-4 text-[var(--brand-honey-text)] dark:text-[var(--brand-nectar)]"
+          aria-hidden="true"
+        />
+        <h2 className="text-base font-bold tracking-tight text-[var(--text-primary)]">
           Open Facts Account
         </h2>
       </div>
@@ -96,7 +100,7 @@ export function OpenFactsAccountsSection() {
         <div className="mt-3 py-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-xs font-medium text-[var(--text-primary)]">
+              <p className="text-sm font-medium text-[var(--text-primary)]">
                 Open Facts
               </p>
               <p className="text-[11px] text-[var(--text-muted)]">
