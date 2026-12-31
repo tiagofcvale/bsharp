@@ -278,8 +278,9 @@ export function AppSettingsModal({
                       type="button"
                       aria-pressed={pinLock.biometricMethod === 'none'}
                       onClick={() => {
-                        if (pinLock.biometricMethod !== 'none') {
-                          pinLock.disableBiometric();
+                        const wasEnabled = pinLock.biometricMethod !== 'none';
+                        pinLock.disableBiometric();
+                        if (wasEnabled) {
                           setStatusBanner({
                             tone: 'success',
                             message: 'Biometric unlock disabled.',

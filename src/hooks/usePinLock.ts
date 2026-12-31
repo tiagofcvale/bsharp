@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { resetAllDatabaseData } from '@/db';
 import {
+  BIOMETRIC_STORAGE_KEY,
   clearPinLockOnReset,
   disableBiometricUnlock,
   disablePinLock,
@@ -60,6 +61,7 @@ export function usePinLock(): PinLockController {
   const [biometricMethod, setBiometricMethod] = useState<BiometricMethod>(() =>
     getBiometricMethod(),
   );
+  const biometricOpIdRef = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -71,18 +73,42 @@ export function usePinLock(): PinLockController {
     };
   }, []);
 
-  // Re-lock immediately whenever the user leaves the app (background, tab switch, screen off)
+  // Keep biometric state synchronized across tabs and bfcache restores
   useEffect(() => {
-    if (!isEnabled) return;
+    const syncBiometric = () => {
+      setBiometricMethod(getBiometricMethod());
+    };
 
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === BIOMETRIC_STORAGE_KEY) {
+        syncBiometric();
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('pageshow', syncBiometric);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('pageshow', syncBiometric);
+    };
+  }, []);
+
+  // Re-lock immediately whenever the user leaves the app (background, tab switch, screen off).
+  // Attached once on mount and reads the persisted lock state so there is never a
+  // gap between enabling PIN-Mode and arming the visibility/pagehide listeners.
+  useEffect(() => {
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
+      setBiometricMethod(getBiometricMethod());
+      if (document.visibilityState === 'hidden' && isPinLockEnabled()) {
         setIsLocked(true);
       }
     };
 
     const handlePageHide = () => {
-      setIsLocked(true);
+      setBiometricMethod(getBiometricMethod());
+      if (isPinLockEnabled()) {
+        setIsLocked(true);
+      }
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -91,7 +117,7 @@ export function usePinLock(): PinLockController {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('pagehide', handlePageHide);
     };
-  }, [isEnabled]);
+  }, []);
 
   // Live cooldown countdown ticker when brute-force lockout is active
   useEffect(() => {
@@ -118,6 +144,7 @@ export function usePinLock(): PinLockController {
 
   const lockNow = useCallback(() => {
     if (isEnabled) {
+      setBiometricMethod(getBiometricMethod());
       setIsLocked(true);
       setCooldownSecondsRemaining(readCooldownSeconds());
     }
@@ -155,6 +182,7 @@ export function usePinLock(): PinLockController {
       }
       return check;
     }
+    biometricOpIdRef.current += 1;
     disablePinLock();
     disableBiometricUnlock();
     setIsEnabled(false);
@@ -166,7 +194,16 @@ export function usePinLock(): PinLockController {
 
   const enableBiometric = useCallback(
     async (method: ActiveBiometricMethod): Promise<BiometricResult> => {
+      const opId = ++biometricOpIdRef.current;
       const result = await enrollBiometricUnlock(method);
+      // If disableBiometric (or another biometric operation) ran while enrollment
+      // was awaiting the OS prompt, discard this stale result and keep storage clean.
+      if (opId !== biometricOpIdRef.current) {
+        if (result.ok) {
+          disableBiometricUnlock();
+        }
+        return { ok: false, cancelled: true };
+      }
       if (result.ok) {
         setBiometricMethod(method);
       }
@@ -176,11 +213,16 @@ export function usePinLock(): PinLockController {
   );
 
   const disableBiometric = useCallback(() => {
+    biometricOpIdRef.current += 1;
     disableBiometricUnlock();
     setBiometricMethod('none');
   }, []);
 
   const unlockWithBiometric = useCallback(async (): Promise<BiometricResult> => {
+    if (getBiometricMethod() === 'none') {
+      setBiometricMethod('none');
+      return { ok: false, error: 'Biometric unlock is not enabled.' };
+    }
     const result = await verifyBiometricUnlock();
     if (result.ok) {
       setIsLocked(false);
@@ -193,6 +235,7 @@ export function usePinLock(): PinLockController {
     if (hasIndexedDbSupport()) {
       await resetAllDatabaseData();
     }
+    biometricOpIdRef.current += 1;
     clearPinLockOnReset();
     disableBiometricUnlock();
     setIsEnabled(false);

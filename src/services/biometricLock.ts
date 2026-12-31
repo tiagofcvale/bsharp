@@ -125,7 +125,27 @@ export function disableBiometricUnlock(
   storage: Storage | null = getDefaultStorage(),
 ): void {
   if (!storage) return;
-  storage.removeItem(BIOMETRIC_STORAGE_KEY);
+  try {
+    storage.removeItem(BIOMETRIC_STORAGE_KEY);
+  } catch {
+    // Ignore storage removal errors and attempt explicit disabled overwrite below
+  }
+  try {
+    if (storage.getItem(BIOMETRIC_STORAGE_KEY) !== null) {
+      storage.setItem(
+        BIOMETRIC_STORAGE_KEY,
+        JSON.stringify({
+          version: 1,
+          enabled: false,
+          method: 'fingerprint',
+          credentialId: '',
+          enrolledAt: '',
+        }),
+      );
+    }
+  } catch {
+    // Ignore storage quota / private mode restrictions
+  }
 }
 
 /**

@@ -59,7 +59,7 @@ export function PinLockScreen({
   };
 
   const handleBiometricUnlock = useCallback(async () => {
-    if (!onUnlockWithBiometric || checkingRef.current) return;
+    if (!biometricEnabled || !onUnlockWithBiometric || checkingRef.current) return;
     checkingRef.current = true;
     setIsChecking(true);
     setError(null);
@@ -72,7 +72,7 @@ export function PinLockScreen({
       checkingRef.current = false;
       setIsChecking(false);
     }
-  }, [onUnlockWithBiometric]);
+  }, [biometricEnabled, onUnlockWithBiometric]);
 
   // Auto-prompt fingerprint as the primary unlock method on launch and whenever
   // the user returns to the app (`visibilityState` becomes `'visible'`).

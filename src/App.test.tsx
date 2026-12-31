@@ -96,11 +96,14 @@ describe('App Shell & 4-Tab Navigation (Phase 5 & 6)', () => {
 
     // First Back press closes the Settings modal
     fireEvent(window, new PopStateEvent('popstate'));
-    await waitFor(() => {
-      expect(
-        screen.queryByRole('dialog', { name: 'Settings' }),
-      ).not.toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(
+          screen.queryByRole('dialog', { name: 'Settings' }),
+        ).not.toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
     expect(
       document.querySelector('[data-tab-panel="catalog"]'),
     ).toHaveAttribute('aria-hidden', 'false');

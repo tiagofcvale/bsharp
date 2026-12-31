@@ -155,7 +155,9 @@ export function App() {
           cooldownSecondsRemaining={pinLock.cooldownSecondsRemaining}
           biometricMethod={pinLock.biometricMethod}
           onUnlock={pinLock.unlockWithPin}
-          onUnlockWithBiometric={pinLock.unlockWithBiometric}
+          onUnlockWithBiometric={
+            pinLock.biometricEnabled ? pinLock.unlockWithBiometric : undefined
+          }
           onResetApp={pinLock.resetAppAndUnlock}
         />
       </MotionConfig>

@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { usePinLock } from '@/hooks/usePinLock';
+import { BIOMETRIC_STORAGE_KEY } from '@/services/biometricLock';
 import { enablePinLock } from '@/services/pinLock';
 
 describe('hooks/usePinLock (US-12 — Step 2)', () => {
@@ -86,5 +87,77 @@ describe('hooks/usePinLock (US-12 — Step 2)', () => {
     });
     expect(result.current.isEnabled).toBe(false);
     expect(result.current.isLocked).toBe(false);
+  });
+
+  it('persists disabling biometric unlock across lock/re-entry and discards in-flight enrollments', async () => {
+    const originalCredentials = navigator.credentials;
+    const originalPKC = globalThis.PublicKeyCredential;
+
+    let resolveCreate!: (value: unknown) => void;
+    const createMock = vi.fn().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveCreate = resolve;
+        }),
+    );
+
+    Object.defineProperty(globalThis, 'PublicKeyCredential', {
+      configurable: true,
+      value: {
+        isUserVerifyingPlatformAuthenticatorAvailable: vi.fn().mockResolvedValue(true),
+      },
+    });
+    Object.defineProperty(navigator, 'credentials', {
+      configurable: true,
+      value: {
+        create: createMock,
+        get: vi.fn(),
+      },
+    });
+
+    try {
+      await enablePinLock('4821');
+      const { result, unmount } = renderHook(() => usePinLock());
+
+      // Start an enrollment, let it reach navigator.credentials.create, then disable before OS prompt resolves
+      let enrollPromise!: Promise<{ ok: boolean; cancelled?: boolean }>;
+      act(() => {
+        enrollPromise = result.current.enableBiometric('fingerprint');
+      });
+
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      act(() => {
+        result.current.disableBiometric();
+      });
+
+      await act(async () => {
+        resolveCreate({ rawId: new Uint8Array([1, 2, 3, 4]).buffer });
+        const enrollRes = await enrollPromise;
+        expect(enrollRes).toEqual({ ok: false, cancelled: true });
+      });
+
+      expect(result.current.biometricMethod).toBe('none');
+      expect(result.current.biometricEnabled).toBe(false);
+      expect(window.localStorage.getItem(BIOMETRIC_STORAGE_KEY)).toBeNull();
+
+      // Re-mounting after leaving & returning keeps biometrics disabled
+      unmount();
+      const { result: remounted } = renderHook(() => usePinLock());
+      expect(remounted.current.biometricMethod).toBe('none');
+      expect(remounted.current.biometricEnabled).toBe(false);
+    } finally {
+      Object.defineProperty(navigator, 'credentials', {
+        configurable: true,
+        value: originalCredentials,
+      });
+      Object.defineProperty(globalThis, 'PublicKeyCredential', {
+        configurable: true,
+        value: originalPKC,
+      });
+    }
   });
 });

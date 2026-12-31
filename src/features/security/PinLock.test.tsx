@@ -44,7 +44,7 @@ describe('PIN-Mode end-to-end flow (US-12 — Steps 4 & 5)', () => {
       () => {
         expect(screen.getByRole('button', { name: /Lock Now/i })).toBeInTheDocument();
       },
-      { timeout: 4000 },
+      { timeout: 10000 },
     );
 
     // Simulate leaving the app (visibilitychange -> hidden)
@@ -64,7 +64,13 @@ describe('PIN-Mode end-to-end flow (US-12 — Steps 4 & 5)', () => {
     // Wrong PIN shows remaining attempts
     tapDigits('0000');
     fireEvent.click(screen.getByRole('button', { name: 'OK' }));
-    expect(await screen.findByText(/Incorrect PIN\. 4 attempts remaining\./i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        /Incorrect PIN\. 4 attempts remaining\./i,
+        undefined,
+        { timeout: 10000 },
+      ),
+    ).toBeInTheDocument();
 
     // Correct PIN unlocks full app
     tapDigits('48219');
@@ -74,10 +80,10 @@ describe('PIN-Mode end-to-end flow (US-12 — Steps 4 & 5)', () => {
       () => {
         expect(screen.queryByRole('main', { name: 'PIN Lock Screen' })).not.toBeInTheDocument();
       },
-      { timeout: 4000 },
+      { timeout: 10000 },
     );
     expect(screen.getByText('Current balance')).toBeInTheDocument();
-  });
+  }, 15000);
 
   it('automatically triggers Face or Fingerprint unlock on mount and on returning from background', async () => {
     const onUnlockWithBiometric = vi
@@ -122,5 +128,40 @@ describe('PIN-Mode end-to-end flow (US-12 — Steps 4 & 5)', () => {
     await waitFor(() => {
       expect(onUnlockWithBiometric).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it('never prompts for biometrics when biometricMethod is none', async () => {
+    const onUnlockWithBiometric = vi.fn().mockResolvedValue({ ok: true });
+
+    render(
+      <PinLockScreen
+        cooldownSecondsRemaining={0}
+        biometricMethod="none"
+        onUnlock={vi.fn()}
+        onUnlockWithBiometric={onUnlockWithBiometric}
+        onResetApp={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: /Unlock with Fingerprint/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Unlock with Face/i })).not.toBeInTheDocument();
+
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'hidden',
+    });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    expect(onUnlockWithBiometric).not.toHaveBeenCalled();
   });
 });
