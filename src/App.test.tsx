@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from '@/App';
 
 describe('App Shell & 4-Tab Navigation (Phase 5 & 6)', () => {
@@ -84,5 +84,34 @@ describe('App Shell & 4-Tab Navigation (Phase 5 & 6)', () => {
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     expect(document.documentElement.dataset.reducedMotion).toBe('true');
     expect(window.localStorage.getItem('bsharp-reduced-motion')).toBe('true');
+  });
+
+  it('intercepts mobile Back button (popstate) to close modals first, then return to Forecast without exiting', async () => {
+    render(<App />);
+
+    // Navigate to Catalog and open Settings modal
+    fireEvent.click(screen.getByRole('button', { name: 'Catalog' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument();
+
+    // First Back press closes the Settings modal
+    fireEvent(window, new PopStateEvent('popstate'));
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: 'Settings' }),
+      ).not.toBeInTheDocument();
+    });
+    expect(
+      document.querySelector('[data-tab-panel="catalog"]'),
+    ).toHaveAttribute('aria-hidden', 'false');
+
+    // Second Back press returns from Catalog to Forecast
+    fireEvent(window, new PopStateEvent('popstate'));
+    expect(
+      document.querySelector('[data-tab-panel="forecast"]'),
+    ).toHaveAttribute('aria-hidden', 'false');
+
+    // Guard state remains armed on Forecast so PWA never drops to a black screen
+    expect(window.history.state).toEqual({ bsharpGuard: true });
   });
 });

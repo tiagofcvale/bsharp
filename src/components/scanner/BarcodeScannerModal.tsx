@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { AlertCircle, Search, X } from 'lucide-react';
+import { useBackHandler } from '@/hooks/useBackNavigation';
 import {
   createRetailBarcodeReader,
   isValidRetailBarcode,
@@ -37,6 +38,7 @@ function BarcodeScannerDialog({
   createReader = createRetailBarcodeReader,
 }: BarcodeScannerModalProps) {
   const prefersReducedMotion = useReducedMotion();
+  useBackHandler(true, onClose);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const onDetectedRef = useRef(onDetected);
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);

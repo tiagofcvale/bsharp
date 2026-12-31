@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { deleteCatalogItem } from '@/db';
+import { useBackHandler } from '@/hooks/useBackNavigation';
 import type { ISODateString } from '@/domain/dates';
 import type { Basket, CatalogItem } from '@/domain/models';
 import { computePriceDelta } from '@/domain/money';
@@ -120,6 +121,7 @@ export function CatalogView({ today, catalogItems, baskets }: CatalogViewProps) 
   const [previewImage, setPreviewImage] = useState<PreviewImageState | null>(
     null,
   );
+  useBackHandler(previewImage !== null, () => setPreviewImage(null));
   const [shareNotice, setShareNotice] = useState<{
     tone: 'success' | 'error';
     text: string;

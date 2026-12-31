@@ -13,6 +13,7 @@ import { PinLockScreen } from '@/features/security';
 import { AppSettingsModal, SettingsView } from '@/features/settings';
 import { ShopModeStartModal, ShopModeView } from '@/features/shop-mode';
 import { SimulatorView } from '@/features/simulator';
+import { useAppBackGuard } from '@/hooks/useBackNavigation';
 import { useBSharpData } from '@/hooks/useBSharpData';
 import { usePinLock } from '@/hooks/usePinLock';
 import { useReducedMotionPreference } from '@/hooks/useReducedMotionPreference';
@@ -55,6 +56,16 @@ export function App() {
     open: boolean;
     linkedBasketId?: string;
   }>({ open: false });
+
+  useAppBackGuard(() => {
+    if (isShopViewOpen) {
+      setIsShopViewOpen(false);
+      return;
+    }
+    if (activeTab !== 'forecast') {
+      setActiveTab('forecast');
+    }
+  });
 
   const { theme, setTheme, toggleTheme } = useTheme();
   const pinLock = usePinLock();
