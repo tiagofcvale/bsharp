@@ -7,13 +7,13 @@ import {
   compressProductPhoto,
   contributeImageToOpenFacts,
   contributeProductToOpenFoodFacts,
-  getConnectedOpenFactsTargets,
   hasValidGs1CheckDigit,
   isPriceWorkerConfigured,
   isValidRetailBarcode,
-  loadOpenFactsAccounts,
+  loadOpenFactsAccount,
   normalizeBarcode,
   OPEN_FACTS_ACCOUNTS_EVENT,
+  OPEN_FACTS_TARGETS,
   type ContributeProductResult,
   type LookupTier,
   type OpenFactsTarget,
@@ -110,13 +110,13 @@ function CatalogItemForm({
 
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [accounts, setAccounts] = useState(() => loadOpenFactsAccounts());
+  const [account, setAccount] = useState(() => loadOpenFactsAccount());
   const [selectedShareTargets, setSelectedShareTargets] = useState<
     OpenFactsTarget[]
   >([]);
 
   useEffect(() => {
-    const sync = () => setAccounts(loadOpenFactsAccounts());
+    const sync = () => setAccount(loadOpenFactsAccount());
     window.addEventListener(OPEN_FACTS_ACCOUNTS_EVENT, sync);
     return () => window.removeEventListener(OPEN_FACTS_ACCOUNTS_EVENT, sync);
   }, []);
@@ -128,7 +128,6 @@ function CatalogItemForm({
     isValidRetailBarcode(normalizedBarcode) &&
     hasValidGs1CheckDigit(normalizedBarcode);
   const workerConfigured = isPriceWorkerConfigured();
-  const connectedTargets = getConnectedOpenFactsTargets(accounts);
 
   const toggleShareTarget = (target: OpenFactsTarget, checked: boolean) => {
     setSelectedShareTargets((prev) =>
@@ -193,44 +192,39 @@ function CatalogItemForm({
       if (
         workerConfigured &&
         canShareExternally &&
+        account &&
         selectedShareTargets.length > 0
       ) {
-        const targetsToSend = selectedShareTargets.filter(
-          (t) => Boolean(accounts[t]),
-        );
-        if (targetsToSend.length > 0) {
-          shareResults = await Promise.all(
-            targetsToSend.map(async (target) => {
-              const creds = accounts[target]!;
-              const prodRes = await contributeProductToOpenFoodFacts({
+        shareResults = await Promise.all(
+          selectedShareTargets.map(async (target) => {
+            const prodRes = await contributeProductToOpenFoodFacts({
+              target,
+              userId: account.userId,
+              password: account.password,
+              barcode: normalizedBarcode,
+              name: cleanName,
+              brand: brand.trim() || undefined,
+              category: category.trim() || undefined,
+            });
+            if (prodRes.ok && uploadPhotoBlob) {
+              const imgRes = await contributeImageToOpenFacts({
                 target,
-                userId: creds.userId,
-                password: creds.password,
+                userId: account.userId,
+                password: account.password,
                 barcode: normalizedBarcode,
-                name: cleanName,
-                brand: brand.trim() || undefined,
-                category: category.trim() || undefined,
+                image: uploadPhotoBlob,
               });
-              if (prodRes.ok && uploadPhotoBlob) {
-                const imgRes = await contributeImageToOpenFacts({
+              if (!imgRes.ok) {
+                return {
+                  ok: false,
                   target,
-                  userId: creds.userId,
-                  password: creds.password,
-                  barcode: normalizedBarcode,
-                  image: uploadPhotoBlob,
-                });
-                if (!imgRes.ok) {
-                  return {
-                    ok: false,
-                    target,
-                    error: `Product saved, but photo upload failed (${imgRes.error ?? 'Unknown error'})`,
-                  };
-                }
+                  error: `Product saved, but photo upload failed (${imgRes.error ?? 'Unknown error'})`,
+                };
               }
-              return prodRes;
-            }),
-          );
-        }
+            }
+            return prodRes;
+          }),
+        );
       }
 
       onSaved?.(saved, shareResults);
@@ -412,13 +406,13 @@ function CatalogItemForm({
         />
         {canShareExternally && (
           <div className="mt-2 space-y-2">
-            {workerConfigured && connectedTargets.length > 0 && (
+            {workerConfigured && account && (
               <div className="space-y-1.5 rounded-xl border border-neutral-200/70 bg-neutral-50/60 p-2.5 dark:border-neutral-800 dark:bg-neutral-900/40">
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
                   Share this product with:
                 </p>
                 <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-                  {connectedTargets.map((meta) => (
+                  {OPEN_FACTS_TARGETS.map((meta) => (
                     <label
                       key={meta.id}
                       className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-primary)]"

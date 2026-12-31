@@ -2,8 +2,8 @@ import {
   contributeImageToOpenFacts,
   contributeProductToOpenFoodFacts,
   fetchWorkerPrices,
-  getConnectedOpenFactsTargets,
   isPriceWorkerConfigured,
+  loadOpenFactsAccount,
   removeOpenFactsAccount,
   saveOpenFactsAccount,
   verifyOpenFactsAccount,
@@ -373,18 +373,34 @@ describe('B# Cloudflare Worker, Open Facts accounts & priceWorker client', () =>
     });
   });
 
-  it('manages local Open Facts accounts and frontend worker client calls cleanly', async () => {
-    expect(getConnectedOpenFactsTargets()).toHaveLength(0);
+  it('manages the unified local Open Facts account and frontend worker client calls cleanly', async () => {
+    expect(loadOpenFactsAccount()).toBeNull();
 
-    saveOpenFactsAccount('food', 'tiago_food', 'pw1');
-    saveOpenFactsAccount('products', 'tiago_prod', 'pw2');
-    expect(getConnectedOpenFactsTargets().map((t) => t.id)).toEqual([
-      'food',
-      'products',
-    ]);
+    saveOpenFactsAccount('tiago_open', 'pw1');
+    expect(loadOpenFactsAccount()).toMatchObject({
+      userId: 'tiago_open',
+      password: 'pw1',
+    });
 
-    removeOpenFactsAccount('food');
-    expect(getConnectedOpenFactsTargets().map((t) => t.id)).toEqual(['products']);
+    removeOpenFactsAccount();
+    expect(loadOpenFactsAccount()).toBeNull();
+
+    // Backwards compatibility: legacy per-target map still loads cleanly
+    window.localStorage.setItem(
+      'bsharp.openFactsAccounts.v1',
+      JSON.stringify({
+        products: {
+          userId: 'tiago_legacy',
+          password: 'pw2',
+          connectedAt: '2026-12-30T00:00:00.000Z',
+        },
+      }),
+    );
+    expect(loadOpenFactsAccount()).toMatchObject({
+      userId: 'tiago_legacy',
+      password: 'pw2',
+    });
+    removeOpenFactsAccount();
 
     expect(isPriceWorkerConfigured('')).toBe(false);
     expect(isPriceWorkerConfigured('https://bsharp-worker.example.workers.dev/')).toBe(
@@ -426,7 +442,7 @@ describe('B# Cloudflare Worker, Open Facts accounts & priceWorker client', () =>
       }),
     }) as unknown as typeof fetch;
 
-    const verified = await verifyOpenFactsAccount('products', 'tiago_prod', 'pw2', {
+    const verified = await verifyOpenFactsAccount('tiago_prod', 'pw2', {
       baseUrl: 'https://bsharp-worker.example.workers.dev',
       fetchFn: verifyFetch,
     });

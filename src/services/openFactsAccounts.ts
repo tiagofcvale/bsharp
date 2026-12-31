@@ -6,10 +6,6 @@ export interface OpenFactsAccountCredentials {
   connectedAt: string;
 }
 
-export type OpenFactsAccountsMap = Partial<
-  Record<OpenFactsTarget, OpenFactsAccountCredentials>
->;
-
 export interface OpenFactsTargetMeta {
   id: OpenFactsTarget;
   label: string;
@@ -17,6 +13,8 @@ export interface OpenFactsTargetMeta {
   subtitle: string;
   signupUrl: string;
 }
+
+export const OPEN_FACTS_SIGNUP_URL = 'https://world.openfoodfacts.org/cgi/user.pl';
 
 export const OPEN_FACTS_TARGETS: readonly OpenFactsTargetMeta[] = [
   {
@@ -62,55 +60,66 @@ function notifyChange(): void {
   }
 }
 
-export function loadOpenFactsAccounts(): OpenFactsAccountsMap {
+function parseAccountEntry(
+  raw: unknown,
+): OpenFactsAccountCredentials | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const entry = raw as Partial<OpenFactsAccountCredentials>;
+  if (
+    typeof entry.userId === 'string' &&
+    entry.userId.trim() &&
+    typeof entry.password === 'string' &&
+    entry.password.length > 0
+  ) {
+    return {
+      userId: entry.userId.trim(),
+      password: entry.password,
+      connectedAt:
+        typeof entry.connectedAt === 'string'
+          ? entry.connectedAt
+          : new Date().toISOString(),
+    };
+  }
+  return null;
+}
+
+/**
+ * Loads the single unified Open Facts account (which works across Open Food,
+ * Open Beauty, and Open Products Facts). Seamlessly migrates legacy per-target
+ * storage entries if present.
+ */
+export function loadOpenFactsAccount(): OpenFactsAccountCredentials | null {
   const storage = getStorage();
-  if (!storage) return {};
+  if (!storage) return null;
 
   try {
     const raw = storage.getItem(STORAGE_KEY);
-    if (!raw) return {};
+    if (!raw) return null;
     const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const result: OpenFactsAccountsMap = {};
 
+    const direct = parseAccountEntry(parsed);
+    if (direct) return direct;
+
+    // Backwards compatibility with previous per-target map format
     for (const meta of OPEN_FACTS_TARGETS) {
-      const entry = parsed[meta.id] as Partial<OpenFactsAccountCredentials> | undefined;
-      if (
-        entry &&
-        typeof entry.userId === 'string' &&
-        entry.userId.trim() &&
-        typeof entry.password === 'string' &&
-        entry.password.length > 0
-      ) {
-        result[meta.id] = {
-          userId: entry.userId.trim(),
-          password: entry.password,
-          connectedAt:
-            typeof entry.connectedAt === 'string'
-              ? entry.connectedAt
-              : new Date().toISOString(),
-        };
-      }
+      const legacy = parseAccountEntry(parsed[meta.id]);
+      if (legacy) return legacy;
     }
 
-    return result;
+    return null;
   } catch {
-    return {};
+    return null;
   }
 }
 
 export function saveOpenFactsAccount(
-  target: OpenFactsTarget,
   userId: string,
   password: string,
-): OpenFactsAccountsMap {
-  const current = loadOpenFactsAccounts();
-  const next: OpenFactsAccountsMap = {
-    ...current,
-    [target]: {
-      userId: userId.trim(),
-      password,
-      connectedAt: new Date().toISOString(),
-    },
+): OpenFactsAccountCredentials {
+  const next: OpenFactsAccountCredentials = {
+    userId: userId.trim(),
+    password,
+    connectedAt: new Date().toISOString(),
   };
   const storage = getStorage();
   if (storage) {
@@ -120,22 +129,10 @@ export function saveOpenFactsAccount(
   return next;
 }
 
-export function removeOpenFactsAccount(
-  target: OpenFactsTarget,
-): OpenFactsAccountsMap {
-  const current = loadOpenFactsAccounts();
-  const next: OpenFactsAccountsMap = { ...current };
-  delete next[target];
+export function removeOpenFactsAccount(): void {
   const storage = getStorage();
   if (storage) {
-    storage.setItem(STORAGE_KEY, JSON.stringify(next));
+    storage.removeItem(STORAGE_KEY);
   }
   notifyChange();
-  return next;
-}
-
-export function getConnectedOpenFactsTargets(
-  accounts: OpenFactsAccountsMap = loadOpenFactsAccounts(),
-): OpenFactsTargetMeta[] {
-  return OPEN_FACTS_TARGETS.filter((meta) => Boolean(accounts[meta.id]));
 }

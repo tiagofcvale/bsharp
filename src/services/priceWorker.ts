@@ -156,13 +156,13 @@ export async function fetchWorkerPrices(
 }
 
 /**
- * Verifies user credentials for Open Food / Beauty / Products Facts via the Worker (`POST /v1/auth/verify`).
+ * Verifies unified Open Facts account credentials via the Worker (`POST /v1/auth/verify`).
+ * A single Open Facts account works across Open Food, Beauty, and Products Facts.
  */
 export async function verifyOpenFactsAccount(
-  target: OpenFactsTarget,
   userId: string,
   password: string,
-  options: WorkerClientOptions = {},
+  options: WorkerClientOptions & { target?: OpenFactsTarget } = {},
 ): Promise<VerifyAuthResult> {
   const baseUrl = getPriceWorkerBaseUrl(options.baseUrl);
   if (!baseUrl) {
@@ -179,6 +179,7 @@ export async function verifyOpenFactsAccount(
     return { ok: false, error: 'Fetch API unavailable.' };
   }
 
+  const target: OpenFactsTarget = options.target ?? 'food';
   const timeoutMs = options.timeoutMs ?? 15000;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
