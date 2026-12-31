@@ -20,16 +20,22 @@
 
 .dark {
   color-scheme: dark;
-  --bg-primary: #121212;
-  --bg-surface: #18181b;
-  --bg-elevated: #222226;
-  --border-subtle: #26262a;
-  --text-primary: #f8fafc;
-  --text-muted: #94a3b8;
+  --bg-primary: #241e11;
+  --bg-surface: #2b2414;
+  --bg-elevated: #3c321b;
+  --border-subtle: #473b21;
+  --text-primary: #fffbf0;
+  --text-muted: #c8b994;
   --brand-honey: #f59e0b;
   --brand-amber: #ffa500;
   --brand-nectar: #fbbf24;
   --brand-honey-text: #fbbf24;
+
+  /* Warm Dark Honey / Deep Amber neutrals for dark mode surfaces & borders */
+  --color-neutral-950: #2b2414;
+  --color-neutral-900: #342b18;
+  --color-neutral-800: #453920;
+  --color-neutral-700: #594a2a;
 }
 
 @keyframes bee-wing-left {

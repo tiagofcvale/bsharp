@@ -159,9 +159,9 @@ export function AppShell({
     : 0;
 
   return (
-    <div className="flex h-svh flex-col overflow-hidden bg-[#FFFDF2] text-[var(--text-primary)] dark:bg-[#121212]">
+    <div className="flex h-svh flex-col overflow-hidden bg-[#FFFDF2] text-[var(--text-primary)] dark:bg-[#241E11]">
       {/* Clean Top Header */}
-      <header className="relative z-30 shrink-0 border-b border-amber-200/50 bg-[#FFFDF2]/98 dark:border-neutral-800/60 dark:bg-[#121212]/98">
+      <header className="relative z-30 shrink-0 border-b border-amber-200/50 bg-[#FFFDF2]/98 dark:border-amber-400/15 dark:bg-[#241E11]/98">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-2.5">
           <div className="flex items-center gap-2.5">
             {/* Interactive B# Logo with 60° rotation + flying bees Easter egg */}

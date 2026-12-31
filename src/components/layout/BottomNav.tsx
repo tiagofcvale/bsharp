@@ -51,7 +51,7 @@ export function BottomNav({
   return (
     <nav
       aria-label="Primary navigation"
-      className="relative z-40 shrink-0 border-t border-amber-200/50 bg-[#FFFDF2]/98 dark:border-neutral-800/60 dark:bg-[#121212]/98"
+      className="relative z-40 shrink-0 border-t border-amber-200/50 bg-[#FFFDF2]/98 dark:border-amber-400/15 dark:bg-[#241E11]/98"
     >
       <div className="relative mx-auto max-w-2xl px-2">
         {/* Real-time sliding amber top indicator */}
